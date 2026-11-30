@@ -97,7 +97,14 @@ function Get-Up24BackendProcess {
         throw "Cannot verify process $ProcessId. No adjacent JDK jcmd.exe was found; it will not be stopped."
     }
     $inspection = (& $jcmd $ProcessId VM.command_line 2>&1 | Out-String)
-    if ($LASTEXITCODE -ne 0 -or $inspection -notmatch '(?m)^java_command:\s+com\.up24\.news\.NewsApplication(?:\s|$)') {
+    if ($LASTEXITCODE -ne 0) {
+        throw "Could not inspect the Java process (PID $ProcessId)."
+    }
+    $jar = [regex]::Escape([System.IO.Path]::GetFullPath((Join-Path $ProjectRoot '.local/backend-runtime.jar')))
+    if ($inspection -match ('(?m)^java_command:[ \t]+(?:"{0}"|{0})(?:\s|$)' -f $jar)) {
+        return $process
+    }
+    if ($inspection -notmatch '(?m)^java_command:\s+com\.up24\.news\.NewsApplication(?:\s|$)') {
         throw "Port 8080 belongs to an unverified application (PID $ProcessId); it will not be stopped."
     }
     $classpathLine = @($inspection -split "`r?`n" | Where-Object { $_ -like 'java_class_path (initial):*' })
