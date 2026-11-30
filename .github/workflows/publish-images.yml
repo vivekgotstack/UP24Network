@@ -1,0 +1,44 @@
+name: Publish Docker Images
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Authenticate with GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io \
+            -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Build backend
+        run: |
+          docker build --platform linux/amd64 \
+            -f backend/Dockerfile \
+            -t ghcr.io/vivekgotstack/themorningexpres-backend:$GITHUB_SHA .
+
+      - name: Build frontend
+        run: |
+          docker build --platform linux/amd64 \
+            -f frontend/Dockerfile \
+            --build-arg SITE_URL=https://themorningexpres.com \
+            --build-arg NEWS_API_URL=http://backend:8080 \
+            -t ghcr.io/vivekgotstack/themorningexpres-frontend:$GITHUB_SHA .
+
+      - name: Push images
+        run: |
+          docker push ghcr.io/vivekgotstack/themorningexpres-backend:$GITHUB_SHA
+          docker push ghcr.io/vivekgotstack/themorningexpres-frontend:$GITHUB_SHA
