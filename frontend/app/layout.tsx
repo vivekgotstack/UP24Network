@@ -26,7 +26,10 @@ export const metadata: Metadata = {
     },
   },
   openGraph: { siteName: brand.name, locale: 'hi_IN', type: 'website' },
-  icons: { icon: appIcons.standard, apple: appIcons.standard },
+  icons: {
+    icon: { url: appIcons.standard, type: 'image/png', sizes: '192x192' },
+    apple: appIcons.standard,
+  },
   robots: { index: indexable, follow: indexable },
 };
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: brand.themeColor };

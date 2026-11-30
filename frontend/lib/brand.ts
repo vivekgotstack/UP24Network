@@ -1,5 +1,5 @@
 export const appIcons = {
-  standard: '/icons/morning-express-192.png',
+  standard: '/icons/morning-express-hindi-192.png',
   large: '/icons/morning-express-512.png',
 } as const;
 

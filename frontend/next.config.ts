@@ -1,11 +1,15 @@
 import type { NextConfig } from 'next';
-import { brand, legacyBrandImages } from './lib/brand';
+import { appIcons, brand, legacyBrandImages } from './lib/brand';
 const config: NextConfig = {
   devIndicators: false,
   poweredByHeader: false,
   output: 'standalone',
   async redirects() {
-    return legacyBrandImages.map((source) => ({ source, destination: brand.logoPath, permanent: true }));
+    return [
+      ...legacyBrandImages.map((source) => ({ source, destination: brand.logoPath, permanent: true })),
+      { source: '/icons/morning-express-192.png', destination: appIcons.standard, permanent: true },
+      { source: '/favicon.ico', destination: appIcons.standard, permanent: false },
+    ];
   },
   async rewrites() {
     return [
