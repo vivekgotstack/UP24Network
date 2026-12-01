@@ -3,30 +3,12 @@ import { copy, type SiteLocale } from '@/lib/locale';
 import styles from './air-quality.module.css';
 
 export const aqiBands = [
-  { limit: 50, range: '0–50', label: 'अच्छी', english: 'Good', color: styles.good },
-  { limit: 100, range: '51–100', label: 'मध्यम', english: 'Moderate', color: styles.moderate },
-  {
-    limit: 150,
-    range: '101–150',
-    label: 'संवेदनशील समूहों के लिए अस्वस्थ',
-    english: 'Unhealthy for sensitive groups',
-    color: styles.sensitive,
-  },
-  { limit: 200, range: '151–200', label: 'अस्वस्थ', english: 'Unhealthy', color: styles.unhealthy },
-  {
-    limit: 300,
-    range: '201–300',
-    label: 'बहुत अस्वस्थ',
-    english: 'Very unhealthy',
-    color: styles.veryUnhealthy,
-  },
-  {
-    limit: Infinity,
-    range: '301+',
-    label: 'खतरनाक',
-    english: 'Hazardous',
-    color: styles.hazardous,
-  },
+  { range: '0–50', label: 'अच्छी', english: 'Good', color: styles.good },
+  { range: '51–100', label: 'संतोषजनक', english: 'Satisfactory', color: styles.satisfactory },
+  { range: '101–200', label: 'मध्यम', english: 'Moderate', color: styles.moderate },
+  { range: '201–300', label: 'खराब', english: 'Poor', color: styles.poor },
+  { range: '301–400', label: 'बहुत खराब', english: 'Very poor', color: styles.veryPoor },
+  { range: '401–500', label: 'गंभीर', english: 'Severe', color: styles.severe },
 ];
 
 const timeOptions = {
@@ -41,43 +23,45 @@ const observedTime = {
   en: new Intl.DateTimeFormat('en-IN', timeOptions),
 };
 
+export function ObservationTime({
+  observedAt,
+  stale,
+  locale,
+}: {
+  observedAt: string;
+  stale: boolean;
+  locale: SiteLocale;
+}) {
+  return (
+    <span className={styles.time}>
+      {stale && copy(locale, 'पिछली रीडिंग · ', 'Previous reading · ')}
+      <time dateTime={observedAt}>{observedTime[locale].format(new Date(observedAt))} IST</time>
+    </span>
+  );
+}
+
 export function AirQualityReading({
   city,
-  asOf,
   compact = false,
   locale,
 }: {
   city: AirQualityCity;
-  asOf: number;
   compact?: boolean;
   locale: SiteLocale;
 }) {
-  const { aqi, observedAt } = city;
-  if (aqi === null || observedAt === null)
+  const { observedAt, stale, stations } = city;
+  if (observedAt === null)
     return (
       <span className={styles.unavailable}>
         {copy(locale, 'रीडिंग उपलब्ध नहीं', 'Reading unavailable')}
       </span>
     );
-  const band = aqiBands.find(({ limit }) => aqi <= limit) ?? aqiBands[5];
-  const older = asOf - Date.parse(observedAt) >= 3 * 60 * 60 * 1000;
   return (
     <span className={styles.reading} data-compact={compact || undefined}>
-      <span className={`${styles.value} ${band.color}`}>
-        <span className="sr-only">AQI </span>
-        {aqi}
-      </span>
-      <span className={styles.readingDetail}>
-        <strong>{copy(locale, band.label, band.english)}</strong>
-        {(!compact || older) && (
-          <span className={styles.time}>
-            {older && copy(locale, 'पिछली रीडिंग · ', 'Previous reading · ')}
-            <time dateTime={observedAt}>
-              {observedTime[locale].format(new Date(observedAt))} IST
-            </time>
-          </span>
-        )}
-      </span>
+      <strong>{compact
+        ? copy(locale, `${stations.length} निगरानी केंद्र`, `${stations.length} monitoring ${stations.length === 1 ? 'station' : 'stations'}`)
+        : copy(locale, 'राष्ट्रीय AQI उपलब्ध नहीं', 'National AQI unavailable')}</strong>
+      <ObservationTime observedAt={observedAt} stale={stale} locale={locale} />
     </span>
   );
 }

@@ -186,7 +186,6 @@ async function proxy(request: NextRequest, context: Context) {
       }
       if (/^admin\/publication\/(settings|pages\/)/.test(path))
         revalidateTag('publication', { expire: 0 });
-      if (path.startsWith('admin/automations/aqi')) revalidateTag('air-quality', { expire: 0 });
     }
     const result = new NextResponse(response.body, { status: response.status });
     result.headers.set('cache-control', 'private, no-store');

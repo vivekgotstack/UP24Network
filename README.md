@@ -27,7 +27,8 @@ Put production secrets in **`backend/.env`** using unquoted `KEY=value` lines. O
 | `UP24_S3_BUCKET`, `AWS_REGION` | Private bucket and Region when using `s3` |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Scoped IAM credentials for the VPS. Add `AWS_SESSION_TOKEN` only for temporary credentials |
 | `UP24_MEDIA_CDN_URL` | CloudFront HTTPS origin with no path |
-| `ASTROLOGICS_API_KEY`, `WEATHERBIT_API_KEY` | Optional keys for Rashifal and air quality |
+| `ASTROLOGICS_API_KEY` | Optional key for daily Rashifal |
+| `CPCB_API_KEY` | Optional data.gov.in key for CPCB monitoring station readings |
 | `NEWSLETTER_LIST_ID`, `NEWSLETTER_DOI_TEMPLATE_ID` | Optional Brevo double opt-in list and template IDs |
 | `YOUTUBE_API_KEY` | Optional YouTube Data API key. The feed also supports RSS |
 
@@ -57,6 +58,18 @@ An empty value hides the link.
 The env files, credentials, signing keys, and generated `.local` files are ignored by Git. Spring's `application.properties` contains shared defaults.
 
 The homepage uses SportScore's free editorial cricket widget. It updates automatically and requires no account or API key. Admin → Site settings controls visibility, and readers can allow it through Cookie settings.
+
+### CPCB air quality
+
+Set `CPCB_API_KEY` in `backend/.env`, prepare and deploy, then enable **CPCB air quality**
+under **Admin → Automations**. Select **Run now** for the first refresh. Each scheduled run
+paginates the data.gov.in resource and matches observations to the configured cities and states.
+PostgreSQL holds the station snapshots and the deployment’s Redis cache serves repeat reads.
+The site labels observations as previous readings after three hours and hides them after 24 hours.
+
+The feed’s pollutant averages lack verified units, averaging windows, and completeness data. The
+site displays them as source-reported values and leaves National AQI unavailable. CPCB’s National
+AQI method requires validated pollutant sub-indices, including PM₂.₅ or PM₁₀. [CPCB methodology](https://www.cpcb.nic.in/displaypdf.php?id=bmF0aW9uYWwtYWlyLXF1YWxpdHktaW5kZXgvSG93X0FRSV9DYWxjdWxhdGVkLnBkZg%3D%3D)
 
 ## Deploy to the VPS
 

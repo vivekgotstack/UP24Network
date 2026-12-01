@@ -30,7 +30,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(properties = {"up24.automation.scheduling-enabled=false", "up24.newsroom.admin-email=owner@automation.test", "up24.bootstrap.admin-email=",
-        "up24.providers.astrologics.api-key=al_live_integration_placeholder", "up24.providers.weatherbit.api-key=integration-only",
+        "up24.providers.astrologics.api-key=al_live_integration_placeholder", "up24.providers.cpcb.api-key=integration-only",
         "up24.public-site-url=https://news.example.test", "up24.providers.brevo.api-key=integration-only", "up24.providers.brevo.sender-email=mail@example.test"})
 @AutoConfigureMockMvc
 @Transactional
@@ -84,9 +84,10 @@ class AutomationIntegrationTest {
     }
 
     @Test void airQualityKeepsNewerReadingsAndObeysTheAdminSchedule() throws Exception {
-        airQuality.save(java.util.List.of(new AirQualityReadings.Reading("lucknow", 174, NOW),
-                new AirQualityReadings.Reading("noida", 250, NOW.minusSeconds(90000))), "fixture");
-        airQuality.save(java.util.List.of(new AirQualityReadings.Reading("lucknow", 192, NOW.minusSeconds(60))), "fixture");
+        saveStation("lucknow", NOW, 174);
+        saveStation("noida", NOW.minusSeconds(90000), 250);
+        saveStation("delhi", NOW.minusSeconds(12600), 202);
+        saveStation("lucknow", NOW.minusSeconds(60), 192);
         assertThat(airQuality.locations().stream().map(AirQualityReadings.Location::state).distinct()).hasSize(36);
         mvc.perform(get("/api/air-quality")).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
         mvc.perform(patch("/api/admin/automations/aqi").with(user(admin)).with(verified()).with(csrf()).contentType("application/json")
@@ -94,9 +95,18 @@ class AutomationIntegrationTest {
         mvc.perform(patch("/api/admin/automations/aqi").with(user(admin)).with(verified()).with(csrf()).contentType("application/json")
                 .content("{\"enabled\":true,\"intervalMinutes\":60}")).andExpect(status().isOk());
         mvc.perform(get("/api/air-quality")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(44)).andExpect(jsonPath("$[0].aqi").value(174))
-                .andExpect(jsonPath("$[1].aqi").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.length()").value(44))
+                .andExpect(jsonPath("$[0].aqi").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$[0].stations[0].reportedAverages.PM10").value(174))
+                .andExpect(jsonPath("$[1].stations.length()").value(0))
+                .andExpect(jsonPath("$[2].stale").value(true))
                 .andExpect(jsonPath("$[0].provider").doesNotExist());
+    }
+
+    private void saveStation(String key, Instant time, int value) {
+        var station = new AirQualityReadings.Station("Fixture station", time,
+                java.util.Map.of("PM10", java.math.BigDecimal.valueOf(value)));
+        airQuality.save(java.util.List.of(new AirQualityReadings.Snapshot(key, time, java.util.List.of(station))));
     }
 
     @Test void onlyAdminWithCsrfCanChangeVisibilityAndPublicDataContainsNoProviderDetails() throws Exception {

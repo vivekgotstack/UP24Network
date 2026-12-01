@@ -5,26 +5,12 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.up24.news.horoscope.HoroscopeEdition;
 import org.junit.jupiter.api.Test;
 import java.nio.charset.StandardCharsets;
-import java.time.Instant;
 import java.time.LocalDate;
 import static org.assertj.core.api.Assertions.*;
 
 class ProviderContractTest {
     private final ObjectMapper json = new ObjectMapper();
     private final LocalDate date = LocalDate.of(2026, 11, 12);
-    private final Instant now = Instant.parse("2026-11-12T05:00:00Z");
-
-    @Test void aqiRequiresAnIndianReadingWithAValidObservationTime() {
-        var response = json.createObjectNode();
-        var reading = response.putArray("data").addObject()
-                .put("country_code", "IN").put("aqi", 0).put("ts", now.getEpochSecond());
-        assertThat(AirQualitySource.decode("lucknow", response, now))
-                .isEqualTo(new AirQualityReadings.Reading("lucknow", 0, now));
-        reading.put("ts", now.minusSeconds(90000).getEpochSecond());
-        assertThat(AirQualitySource.decode("lucknow", response, now)).isNull();
-        reading.put("ts", now.getEpochSecond()).putNull("aqi");
-        assertThat(AirQualitySource.decode("lucknow", response, now)).isNull();
-    }
 
     private ObjectNode edition() {
         var root = json.createObjectNode();

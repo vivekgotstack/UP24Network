@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { AirQualityCity } from '@/lib/air-quality-api';
-import { AirQualityReading, aqiBands } from '@/components/air-quality-reading';
+import { AirQualityReading, ObservationTime, aqiBands } from '@/components/air-quality-reading';
 import { copy, type SiteLocale } from '@/lib/locale';
 import styles from './air-quality.module.css';
 
@@ -48,10 +48,35 @@ export function AirQualityCityPicker({
           <h2>{city.city}</h2>
           <p>{city.state}</p>
         </div>
-        <AirQualityReading city={city} asOf={asOf} locale={locale} />
+        <AirQualityReading city={city} locale={locale} />
       </div>
+      {city.stations.length > 0 && (
+        <section className={styles.stations} aria-labelledby="cpcb-stations">
+          <h2 id="cpcb-stations">{copy(locale, 'निगरानी केंद्रों की रीडिंग', 'Monitoring station readings')}</h2>
+          <p className={styles.scale}>
+            {copy(locale, 'CPCB फ़ीड में इन संख्याओं की इकाइयाँ और औसत की अवधि नहीं दी गई हैं। इसलिए इनसे राष्ट्रीय AQI नहीं निकाला जा सकता।',
+              'CPCB’s feed gives no units or averaging periods for these values. They cannot be used to calculate a National AQI.')}
+          </p>
+          {city.stations.map((station) => (
+            <details className={styles.station} key={station.name}>
+              <summary>
+                <strong>{station.name}</strong>
+                <ObservationTime observedAt={station.observedAt} stale={asOf - Date.parse(station.observedAt) >= 10800000} locale={locale} />
+              </summary>
+              <dl className={styles.pollutants}>
+                {Object.entries(station.reportedAverages).sort(([a], [b]) => a.localeCompare(b)).map(([pollutant, value]) => (
+                  <div key={pollutant}>
+                    <dt>{pollutant === 'PB' ? 'Pb' : pollutant}</dt>
+                    <dd>{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </details>
+          ))}
+        </section>
+      )}
       <details className={styles.legend}>
-        <summary>{copy(locale, 'AQI का पैमाना', 'AQI scale')}</summary>
+        <summary>{copy(locale, 'भारत का राष्ट्रीय AQI पैमाना', 'India’s National AQI scale')}</summary>
         <ul>
           {aqiBands.map((band) => (
             <li key={band.range}>
@@ -60,6 +85,13 @@ export function AirQualityCityPicker({
             </li>
           ))}
         </ul>
+        <p className={styles.scale}>
+          {copy(locale, 'CPCB निगरानी केंद्र के लिए कम से कम तीन प्रदूषकों का उप-सूचकांक देखता है। इनमें PM₂.₅ या PM₁₀ ज़रूरी है।',
+            'CPCB requires at least three valid pollutant sub-indices, including PM₂.₅ or PM₁₀, to publish a station AQI.')}{' '}
+          <a className={styles.source} href="https://www.cpcb.nic.in/displaypdf.php?id=bmF0aW9uYWwtYWlyLXF1YWxpdHktaW5kZXgvSG93X0FRSV9DYWxjdWxhdGVkLnBkZg%3D%3D">
+            {copy(locale, 'गणना की विधि', 'CPCB methodology')}
+          </a>
+        </p>
       </details>
     </div>
   );

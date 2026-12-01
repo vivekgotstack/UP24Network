@@ -31,21 +31,23 @@ export default async function AirQualityPage({
     getReaderLocale(),
   ]);
   const initialCity =
-    cities.find(({ key }) => key === params.city) ?? cities.find(({ aqi }) => aqi !== null);
+    cities.find(({ key }) => key === params.city) ?? cities.find(({ observedAt }) => observedAt !== null);
   return (
     <>
       <SiteHeader compact />
       <main id="main-content" className={styles.page}>
         <header>
-          <h1>{copy(locale, 'वायु गुणवत्ता सूचकांक (AQI)', 'Air Quality Index (AQI)')}</h1>
+          <h1>{copy(locale, 'भारत की वायु गुणवत्ता', 'Air quality in India')}</h1>
           <p>
             {copy(
               locale,
-              'हर रीडिंग चुने हुए शहर के एक स्थान की है।',
-              'Each reading represents one location in the selected city.',
+              'चुने हुए शहरों के निगरानी केंद्रों की CPCB रीडिंग देखें।',
+              'Browse CPCB monitoring station readings for selected cities.',
             )}
           </p>
-          <span className={styles.scale}>{copy(locale, 'US EPA पैमाना', 'US EPA scale')}</span>
+          <a className={styles.source} href="https://data.gov.in/resource/real-time-air-quality-index-various-locations">
+            {copy(locale, 'data.gov.in पर CPCB के आँकड़े', 'CPCB data on data.gov.in')}
+          </a>
         </header>
         {initialCity ? (
           <AirQualityCityPicker

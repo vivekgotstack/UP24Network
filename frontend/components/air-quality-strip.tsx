@@ -9,19 +9,18 @@ import styles from './air-quality.module.css';
 export async function AirQualityStrip() {
   const [readings, locale] = await Promise.all([getAirQuality(), getReaderLocale()]);
   const cities = readings
-    .filter((city) => city.aqi !== null)
-    .sort((a, b) => Number(b.featured) - Number(a.featured))
+    .filter((city) => city.observedAt !== null)
+    .sort((a, b) => Number(a.stale) - Number(b.stale) || Number(b.featured) - Number(a.featured))
     .slice(0, 3);
   if (cities.length === 0) return null;
-  const asOf = Date.now();
   return (
     <section className={styles.strip} aria-labelledby="air-quality-strip-title">
       <div className={styles.stripHeading}>
         <div>
           <h2 id="air-quality-strip-title">
-            {copy(locale, 'वायु गुणवत्ता', 'Air quality')} <span lang="en">(AQI)</span>
+            {copy(locale, 'वायु गुणवत्ता', 'Air quality')}
           </h2>
-          <span className={styles.scale}>{copy(locale, 'US EPA पैमाना', 'US EPA scale')}</span>
+          <span className={styles.scale}>{copy(locale, 'CPCB निगरानी केंद्र', 'CPCB station readings')}</span>
         </div>
         <Link href="/aqi-india">{copy(locale, 'सभी शहर', 'All cities')}</Link>
       </div>
@@ -30,7 +29,7 @@ export async function AirQualityStrip() {
           <li key={city.key}>
             <Link href={`/aqi-india?city=${city.key}`}>
               <strong>{aqiLocation(city, locale).city}</strong>
-              <AirQualityReading city={city} asOf={asOf} locale={locale} compact />
+              <AirQualityReading city={city} locale={locale} compact />
             </Link>
           </li>
         ))}

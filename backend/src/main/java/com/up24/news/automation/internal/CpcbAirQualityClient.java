@@ -16,7 +16,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 final class CpcbAirQualityClient {
-    static final String RESOURCE = "/resource/3b01bcb8-0b14-4abf-b6f2-c1bfd384ba69";
+    static final String RESOURCE_ID = "3b01bcb8-0b14-4abf-b6f2-c1bfd384ba69";
+    static final String RESOURCE = "/resource/" + RESOURCE_ID;
     private static final int PAGE_SIZE = 500;
     private static final int MAX_PAGES = 20;
     private static final int MAX_BODY_BYTES = 1_000_000;
@@ -27,15 +28,23 @@ final class CpcbAirQualityClient {
     private final String apiKey;
 
     CpcbAirQualityClient(ObjectMapper json, String apiKey) {
+        this(json, apiKey, httpClient());
+    }
+
+    CpcbAirQualityClient(ObjectMapper json, String apiKey, RestClient http) {
         this.json = json;
         this.apiKey = apiKey;
+        this.http = http;
+    }
+
+    private static RestClient httpClient() {
         var factory = new JdkClientHttpRequestFactory(HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(4))
                 .followRedirects(HttpClient.Redirect.NEVER)
                 .build());
         factory.setReadTimeout(Duration.ofSeconds(7));
         // This provider requires a secret in the query string. Avoid URL telemetry and redirects.
-        http = RestClient.builder().baseUrl("https://api.data.gov.in").requestFactory(factory).build();
+        return RestClient.builder().baseUrl("https://api.data.gov.in").requestFactory(factory).build();
     }
 
     private record Page(List<JsonNode> records, int total) {}
@@ -68,8 +77,8 @@ final class CpcbAirQualityClient {
                 }
                 if (status == 429) {
                     String retryAfter = failure.getResponseHeaders().getFirst(HttpHeaders.RETRY_AFTER);
-                    if (retryAfter == null || !retryAfter.matches("[0-2]")) throw failure;
-                    waitMillis = Math.max(waitMillis, 1000L * Integer.parseInt(retryAfter));
+                    if (retryAfter != null && !retryAfter.matches("[0-2]")) throw failure;
+                    waitMillis = retryAfter == null ? 1000L : Math.max(waitMillis, 1000L * Integer.parseInt(retryAfter));
                 }
             } catch (ResourceAccessException failure) {
                 if (attempt == ATTEMPTS) throw new IllegalStateException("CPCB request timed out or failed to connect.");
@@ -112,7 +121,7 @@ final class CpcbAirQualityClient {
 
     private static Page parsePage(JsonNode response, int expectedOffset) {
         if (response == null || !"ok".equalsIgnoreCase(response.path("status").asText())
-                || !RESOURCE.substring("/resource/".length()).equals(response.path("index_name").asText())) {
+                || !RESOURCE_ID.equals(response.path("index_name").asText())) {
             throw invalidPage();
         }
         var records = response.path("records");

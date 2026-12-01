@@ -60,10 +60,6 @@
   gap: 6px 8px;
   font-size: 13px;
 }
-.readingDetail {
-  display: grid;
-}
-.value,
 .range {
   display: inline-block;
   width: fit-content;
@@ -78,25 +74,66 @@
   --band-ink: var(--positive-ink);
   --band-bg: var(--positive-surface);
 }
-.moderate {
-  --band-ink: var(--warning-ink);
-  --band-bg: var(--warning-surface);
+.satisfactory {
+  --band-ink: light-dark(#33521a, #c2e6a2);
+  --band-bg: light-dark(#e0efce, #2d3f24);
 }
-.sensitive {
+.moderate {
+  --band-ink: light-dark(#5d4800, #ffe080);
+  --band-bg: light-dark(#fff1b5, #3e340f);
+}
+.poor {
   --band-ink: light-dark(#783500, #ffc599);
   --band-bg: light-dark(#faddc2, #452d20);
 }
-.unhealthy {
+.veryPoor {
   --band-ink: var(--danger-ink);
   --band-bg: var(--danger-surface);
 }
-.veryUnhealthy {
-  --band-ink: light-dark(#67277a, #eac1fb);
-  --band-bg: light-dark(#eddef4, #35263f);
-}
-.hazardous {
+.severe {
   --band-ink: light-dark(#632538, #f5b8cd);
   --band-bg: light-dark(#efdae1, #432638);
+}
+.source {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.stations {
+  display: grid;
+  gap: 10px;
+  margin-block: 24px;
+}
+.stations h2 {
+  font: 700 21px/1.4 var(--serif);
+}
+.station {
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.station summary {
+  cursor: pointer;
+}
+.station summary .time {
+  display: block;
+}
+.pollutants {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(82px, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.pollutants div {
+  padding: 6px 8px;
+  background: var(--paper);
+}
+.pollutants dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+.pollutants dd {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 .page {
   max-width: 720px;
