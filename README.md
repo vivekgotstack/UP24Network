@@ -50,6 +50,10 @@ The local preview mailbox includes branded HTML alongside the text copies of sig
 
 **`frontend/.env.production`** holds public configuration. Deployment preparation defaults to `SITE_INDEXABLE=true` for `https://themorningexpres.com` and `false` for new preview origins. Set `SITE_INDEXABLE` explicitly to override that default. After changing it, rerun deployment preparation and deploy. Verify that the live `/robots.txt` allows crawling and lists `/sitemap-index.xml`. Compose sets `NEWS_API_URL`, and deployment uses the backend CloudFront origin when `MEDIA_CDN_URL` is empty. Set `ANDROID_SHA256_CERT_FINGERPRINTS` when configuring Android App Links. To show official social links, set the relevant `YOUTUBE_CHANNEL_URL`, `FACEBOOK_PAGE_URL`, `INSTAGRAM_PROFILE_URL`, or `X_PROFILE_URL`. For local overrides use `frontend/.env.local`.
 
+The WhatsApp follow link defaults to The Morning Express’s official Channel.
+Set `WHATSAPP_CHANNEL_URL` in the Next.js frontend environment to use another WhatsApp Channel link.
+An empty value hides the link.
+
 The env files, credentials, signing keys, and generated `.local` files are ignored by Git. Spring's `application.properties` contains shared defaults.
 
 The homepage uses SportScore's free editorial cricket widget. It updates automatically and requires no account or API key. Admin → Site settings controls visibility, and readers can allow it through Cookie settings.

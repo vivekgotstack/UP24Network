@@ -17,6 +17,7 @@ import { copy } from '@/lib/locale';
 import { getReaderLocale } from '@/lib/reader-locale';
 import { brand } from '@/lib/brand';
 import { getPublicationChannels } from '@/lib/publication-channels';
+import { WhatsAppFollowLink } from '@/components/publication-channel-link';
 
 export const dynamic = 'force-dynamic';
 const origin = process.env.SITE_URL ?? 'http://127.0.0.1:3000';
@@ -91,7 +92,10 @@ export default async function Home({
       <main id="main-content" className="news-home">
         <header className="edition-heading" id="stories">
           <h1>{copy(locale, 'आज की प्रमुख खबरें', 'Today’s Top Stories')}</h1>
-          <time dateTime={new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeZone: 'Asia/Kolkata' }).format(now)}>{date}</time>
+          <div className="edition-heading-meta">
+            <time dateTime={new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeZone: 'Asia/Kolkata' }).format(now)}>{date}</time>
+            <WhatsAppFollowLink locale={locale} />
+          </div>
         </header>
         {lead ? (
           <div className={`edition-grid${recent.length ? '' : ' edition-grid-single'}`}>

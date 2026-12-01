@@ -65,6 +65,13 @@
     color: var(--muted);
     font-size: 14px;
   }
+  .edition-heading-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 20px;
+    font-size: 14px;
+  }
   .edition-grid {
     display: grid;
     grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);

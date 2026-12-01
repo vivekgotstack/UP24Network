@@ -13,6 +13,7 @@ import { copy, publicationLabel } from '@/lib/locale';
 import { getReaderLocale } from '@/lib/reader-locale';
 import { CookiePreferences } from '@/components/cookie-consent';
 import { ReaderContactForm } from '@/components/reader-contact-form';
+import { PublicationChannelLink } from '@/components/publication-channel-link';
 
 export async function PublicationDocument({
   document: initial,
@@ -151,21 +152,12 @@ export async function PublicationDocument({
                 {channels.length > 0 && section.id === 'channels' && (
                   <div className="publication-channels">
                     {channels.map((social) => (
-                      <a
+                      <PublicationChannelLink
                         key={social.name}
-                        href={social.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        <strong>{social.name}</strong>
-                        <span>
-                          {brand.name}
-                          <span className="sr-only">
-                            {' '}
-                            · {copy(locale, 'नए टैब में खुलेगा', 'Opens in a new tab')}
-                          </span>
-                        </span>
-                      </a>
+                        channel={social}
+                        locale={locale}
+                        showPublisher
+                      />
                     ))}
                   </div>
                 )}

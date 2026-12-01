@@ -1,0 +1,18 @@
+.label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: inherit;
+}
+
+.label svg {
+  flex: none;
+}
+
+.whatsapp {
+  font-weight: 600;
+}
+
+.whatsapp svg {
+  color: light-dark(#087346, #54df9b);
+}

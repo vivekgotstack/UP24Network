@@ -1,7 +1,7 @@
 import { BrandLogo } from '@/components/brand-logo';
 import { CookiePreferences } from '@/components/cookie-consent';
 import { NewsletterSection } from '@/components/newsletter-section';
-import { SocialIcon } from '@/components/social-icon';
+import { PublicationChannelLink } from '@/components/publication-channel-link';
 import Link from 'next/link';
 import { brand } from '@/lib/brand';
 import { getPublicationChannels } from '@/lib/publication-channels';
@@ -45,14 +45,7 @@ export async function SiteFooter() {
           <nav className="social-links" aria-label={officialChannelsLabel}>
             <h2 className="footer-social-heading">{officialChannelsLabel}</h2>
             {channels.map((social) => (
-              <a key={social.name} href={social.url} target="_blank" rel="noopener noreferrer">
-                <SocialIcon name={social.name} />
-                {social.name}
-                <span className="sr-only">
-                  {' '}
-                  {copy(locale, '(नए टैब में खुलेगा)', '(opens in a new tab)')}
-                </span>
-              </a>
+              <PublicationChannelLink key={social.name} channel={social} locale={locale} />
             ))}
           </nav>
         )}

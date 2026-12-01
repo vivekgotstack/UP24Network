@@ -12,6 +12,7 @@ import { InstagramReel } from '@/components/instagram-reel';
 import { ReadingExperience } from '@/components/reading-experience';
 import { ArticleViewEvent } from '@/components/article-view-event';
 import { ArticleProse } from '@/components/article-prose';
+import { WhatsAppFollowLink } from '@/components/publication-channel-link';
 import { textLanguage } from '@/lib/language';
 import { sectionHref, sectionTitle } from '@/lib/sections';
 import { newest } from '@/lib/news';
@@ -283,6 +284,7 @@ export default async function ArticlePage({ params, searchParams }: Props) {
               <Link href={sectionHref(article.category)}>
                 {copy(locale, 'इस विभाग की खबरें', 'More in this section')}
               </Link>
+              <WhatsAppFollowLink locale={locale} />
             </div>
           </ReadingExperience>
           <section
