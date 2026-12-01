@@ -7,6 +7,13 @@
   line-height: 1.7;
 }
 
+.signup {
+  border-left: 1px solid var(--line);
+  border-top: 4px solid var(--primary);
+  border-radius: 8px;
+  padding: clamp(20px, 4vw, 34px);
+}
+
 .footer {
   display: flex;
   flex-wrap: wrap;
@@ -24,23 +31,33 @@
 
 .footer p,
 .hint,
-.delivery {
+.inbox p,
+.confirmed p {
   color: var(--muted);
   font: 400 15px/1.7 var(--sans);
 }
 
 .page {
-  width: min(100%, 720px);
-  margin: clamp(28px, 6vw, 68px) auto;
+  width: min(100%, 1040px);
+  margin: clamp(24px, 6vw, 72px) auto;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(24px, 7vw, 84px);
 }
 
 .heading {
-  margin-bottom: 24px;
+  border-top: 1px solid var(--line);
+  padding-top: 22px;
 }
 
-.heading h1 {
+.heading h1,
+.confirmed h1 {
   color: var(--ink);
-  font: 700 clamp(29px, 5vw, 44px)/1.35 var(--serif);
+  font: 700 clamp(31px, 5vw, 50px)/1.23 var(--serif);
 }
 
 .heading p {
@@ -49,14 +66,27 @@
   margin-top: 10px;
 }
 
-.delivery {
-  margin-top: 16px;
+.formTitle,
+.inbox h2 {
+  color: var(--ink);
+  font: 700 clamp(21px, 3vw, 26px)/1.4 var(--serif);
 }
 
-.form {
+.formTitle {
+  margin: 0 0 18px;
+}
+
+.form,
+.fields {
   display: grid;
   gap: 14px;
   min-width: 0;
+}
+
+.fields {
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 .email {
@@ -76,10 +106,16 @@
   font-size: 16px;
 }
 
+.email input:focus-visible,
+.consent input:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
 .consent {
   display: flex;
-  align-items: baseline;
-  gap: 8px;
+  align-items: flex-start;
+  gap: 10px;
   font: 400 15px/1.7 var(--sans);
 }
 
@@ -88,6 +124,7 @@
   width: 16px;
   height: 16px;
   accent-color: var(--primary);
+  margin-top: 5px;
 }
 
 .hint a {
@@ -100,9 +137,33 @@
   justify-self: start;
 }
 
-.notice,
 .error {
   font: 600 16px/1.7 var(--sans);
+}
+
+.inbox,
+.confirmed {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  overflow-wrap: anywhere;
+}
+
+.statusIcon {
+  color: var(--primary);
+}
+
+.confirmed {
+  max-width: 620px;
+  margin-inline: auto;
+  border-block: 1px solid var(--line);
+  padding: clamp(24px, 5vw, 48px) 0;
+}
+
+@media (max-width: 760px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
 }
 
 .error {

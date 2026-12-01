@@ -8,7 +8,14 @@ import styles from './newsletter.module.css';
 
 async function Signup({ locale }: { locale: SiteLocale }) {
   if (!(await getNewsletterAvailability())) {
-    return <p className={styles.notice}>{copy(locale, 'नई न्यूज़लेटर सदस्यता अभी उपलब्ध नहीं है।', 'New newsletter subscriptions are currently unavailable.')}</p>;
+    return (
+      <div className={styles.inbox}>
+        <h2>{copy(locale, 'सदस्यता अभी उपलब्ध नहीं है', 'Signup is temporarily unavailable')}</h2>
+        <Button asChild variant="outline">
+          <Link href="/latest">{copy(locale, 'ताज़ा खबरें पढ़ें', 'Read the latest news')}</Link>
+        </Button>
+      </div>
+    );
   }
   return <NewsletterForm locale={locale} />;
 }

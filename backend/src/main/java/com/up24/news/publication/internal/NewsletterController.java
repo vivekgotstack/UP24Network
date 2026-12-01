@@ -2,8 +2,10 @@ package com.up24.news.publication.internal;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,7 +29,7 @@ import java.util.Locale;
 class NewsletterController {
     private static final Logger log = LoggerFactory.getLogger(NewsletterController.class);
     record Availability(boolean available) {}
-    record Signup(@NotBlank @Email @Size(max = 254) String email) {}
+    record Signup(@NotBlank @Email @Size(max = 254) String email, @NotNull @AssertTrue Boolean consent) {}
 
     private final BrevoNewsletter newsletter;
     private final NewsletterSignupThrottle throttle;
