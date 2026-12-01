@@ -4,7 +4,6 @@ import { deploymentDirectory, properties, root } from './lib/deployment.mjs';
 
 const layout = await readFile(new URL('../backend/src/main/resources/mail/layout.html', import.meta.url), 'utf8');
 const destination = new URL('../.local/newsletter-templates/', import.meta.url);
-const environment = properties(join(root, 'backend/.env'));
 const deployment = properties(join(deploymentDirectory, 'deployment.env'));
 const frontend = properties(join(root, 'frontend/.env.production'));
 const siteUrl = new URL(process.env.SITE_URL || frontend.SITE_URL || deployment.SITE_URL || 'https://themorningexpres.com');
@@ -57,6 +56,7 @@ await Promise.all([
 console.log('Newsletter templates exported to .local/newsletter-templates/.');
 
 if (action) {
+  const environment = properties(join(root, 'backend/.env'));
   const apiKey = (process.env.BREVO_API_KEY ?? environment.BREVO_API_KEY ?? '').trim();
   const templateId = (process.env.NEWSLETTER_DOI_TEMPLATE_ID ?? environment.NEWSLETTER_DOI_TEMPLATE_ID ?? '').trim();
   if (!apiKey) throw new Error('Set BREVO_API_KEY in backend/.env.');
@@ -101,7 +101,7 @@ if (action) {
   async function verifyTemplate(id) {
     const template = await brevo('GET', `/${id}`);
     if (template?.isActive !== true || template.doiTemplate === false
-        || !template.htmlContent?.includes(confirmationToken)
+        || !/\{\{\s*params\.DOIurl\s*\}\}/.test(template.htmlContent ?? '')
         || !template.htmlContent?.includes(`${site}/brand/the-morning-express-hindi.png`)) {
       throw new Error('Brevo did not return an active double opt-in template with the expected logo and confirmation link.');
     }

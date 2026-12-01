@@ -78,7 +78,10 @@ export const getPublicationNavigation = cache(
 );
 export const getNewsletterAvailability = cache(async (): Promise<boolean> => {
   try {
-    const response = await publicRequest('newsletter');
+    const response = await fetch(`${endpoint}/api/publication/newsletter`, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(5000),
+    });
     if (response.ok) return (await response.json()).available === true;
   } catch {
     // Unavailable signup must stay separate from reading the publication.

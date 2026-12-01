@@ -20,21 +20,48 @@ async function Signup({ locale }: { locale: SiteLocale }) {
   return <NewsletterForm locale={locale} />;
 }
 
-export function NewsletterSection({ variant = 'compact', locale = 'hi' }: { variant?: 'compact' | 'page'; locale?: SiteLocale }) {
+export function NewsletterSection({
+  variant = 'compact',
+  locale = 'hi',
+}: {
+  variant?: 'compact' | 'page';
+  locale?: SiteLocale;
+}) {
   if (variant === 'page') {
     return (
-      <section id="newsletter-signup" className={styles.signup} aria-label={copy(locale, 'न्यूज़लेटर सदस्यता', 'Newsletter subscription')} lang={locale}>
-        <Suspense fallback={<p role="status">{copy(locale, 'सदस्यता फ़ॉर्म लोड हो रहा है…', 'Loading the signup form…')}</p>}>
+      <section
+        id="newsletter-signup"
+        className={styles.signup}
+        aria-label={copy(locale, 'न्यूज़लेटर सदस्यता', 'Newsletter subscription')}
+        lang={locale}
+      >
+        <Suspense
+          fallback={
+            <p role="status">
+              {copy(locale, 'सदस्यता फ़ॉर्म लोड हो रहा है…', 'Loading the signup form…')}
+            </p>
+          }
+        >
           <Signup locale={locale} />
         </Suspense>
       </section>
     );
   }
   return (
-    <section className={styles.footer} aria-label={copy(locale, 'TheMorningExpress न्यूज़लेटर', 'TheMorningExpress newsletter')} lang={locale}>
+    <section
+      className={styles.footer}
+      aria-label={copy(locale, 'TheMorningExpress न्यूज़लेटर', 'TheMorningExpress newsletter')}
+      lang={locale}
+    >
       <div>
         <h2>{copy(locale, 'न्यूज़लेटर', 'Newsletter')}</h2>
-        <p>{copy(locale, 'उत्तर प्रदेश और देश की चुनिंदा खबरें अपने ईमेल पर पाएँ।', 'Get selected stories from Uttar Pradesh and across India in your inbox.')}</p>
+        <p>
+          {copy(
+            locale,
+            'उत्तर प्रदेश और देश की चुनिंदा खबरें अपने ईमेल पर पाएँ।',
+            'Get selected stories from Uttar Pradesh and across India in your inbox.',
+          )}
+        </p>
       </div>
       <Button asChild size="lg">
         <Link href="/newsletter">{copy(locale, 'न्यूज़लेटर देखें', 'See newsletter')}</Link>

@@ -35,14 +35,28 @@ export default async function NewsletterPage({
           <section className={styles.confirmed}>
             <CircleCheck className={styles.statusIcon} size={28} aria-hidden="true" />
             <h1>{copy(locale, 'सदस्यता की पुष्टि हो गई', 'Subscription confirmed')}</h1>
-            <p>{copy(locale, 'द मॉर्निंग एक्सप्रेस का अगला न्यूज़लेटर आपके इनबॉक्स में आएगा।', 'You’ll get the next edition of The Morning Express newsletter in your inbox.')}</p>
-            <Button asChild><Link href="/latest">{copy(locale, 'ताज़ा खबरें पढ़ें', 'Read the latest news')}</Link></Button>
+            <p>
+              {copy(
+                locale,
+                'द मॉर्निंग एक्सप्रेस का अगला न्यूज़लेटर आपके इनबॉक्स में आएगा।',
+                'You’ll get the next edition of The Morning Express newsletter in your inbox.',
+              )}
+            </p>
+            <Button asChild>
+              <Link href="/latest">{copy(locale, 'ताज़ा खबरें पढ़ें', 'Read the latest news')}</Link>
+            </Button>
           </section>
         ) : (
           <div className={styles.layout}>
             <header className={styles.heading}>
               <h1>{copy(locale, 'द मॉर्निंग एक्सप्रेस न्यूज़लेटर', 'The Morning Express Newsletter')}</h1>
-              <p>{copy(locale, 'लखनऊ, उत्तर प्रदेश और देश की चुनिंदा खबरें सीधे आपके इनबॉक्स में।', 'Selected reporting from Lucknow, Uttar Pradesh, and across India, delivered to your inbox.')}</p>
+              <p>
+                {copy(
+                  locale,
+                  'लखनऊ, उत्तर प्रदेश और देश की चुनिंदा खबरें सीधे आपके इनबॉक्स में।',
+                  'Selected reporting from Lucknow, Uttar Pradesh, and across India, delivered to your inbox.',
+                )}
+              </p>
             </header>
             <NewsletterSection variant="page" locale={locale} />
           </div>
