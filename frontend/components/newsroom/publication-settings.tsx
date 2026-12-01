@@ -166,6 +166,17 @@ function SettingsForm({
           <label className={styles.toggle}>
             <input
               type="checkbox"
+              checked={draft.showAirQuality !== false}
+              onChange={(event) => set('showAirQuality', event.target.checked)}
+            />
+            <span>
+              CPCB air quality
+              <small>Show station readings on the homepage. Manage refreshes in Automations.</small>
+            </span>
+          </label>
+          <label className={styles.toggle}>
+            <input
+              type="checkbox"
               checked={draft.showCricketScores !== false}
               onChange={(event) => set('showCricketScores', event.target.checked)}
             />
@@ -194,7 +205,7 @@ function SettingsForm({
             <span>
               Daily Rashifal
               <small>
-                Display the Rashifal section on the homepage and its secondary navigation link.
+                Show the Rashifal card on the homepage and its secondary navigation link.
               </small>
             </span>
           </label>

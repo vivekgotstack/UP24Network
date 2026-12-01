@@ -97,11 +97,18 @@ export default async function Home({
             <WhatsAppFollowLink locale={locale} />
           </div>
         </header>
-        {lead ? (
-          <div className={`edition-grid${recent.length ? '' : ' edition-grid-single'}`}>
+        <div className="edition-grid">
+          {lead ? (
             <StoryCard article={lead} lead written />
+          ) : (
+            <section className="edition-empty">
+              <h2>{copy(locale, 'अभी कोई लिखित रिपोर्ट उपलब्ध नहीं है', 'Written reports will appear here as they’re published')}</h2>
+              <Link className="text-link" href="/latest">{copy(locale, 'ताज़ा खबरें देखें', 'Browse latest updates')}</Link>
+            </section>
+          )}
+          <div className="edition-rail">
             {recent.length > 0 && (
-              <section className="edition-rail" aria-labelledby="recent-articles">
+              <section className="edition-recent" aria-labelledby="recent-articles">
                 <div className="section-heading">
                   <h2 id="recent-articles">{copy(locale, 'नई रिपोर्ट', 'Latest reports')}</h2>
                   <Link href="/latest">{copy(locale, 'सभी अपडेट', 'All updates')}</Link>
@@ -111,54 +118,55 @@ export default async function Home({
                 ))}
               </section>
             )}
+            {settings.showAirQuality !== false && (
+              <Suspense fallback={null}><AirQualityStrip /></Suspense>
+            )}
           </div>
-        ) : (
-          <section className="edition-empty">
-            <h2>{copy(locale, 'अभी कोई लिखित रिपोर्ट उपलब्ध नहीं है', 'Written reports will appear here as they’re published')}</h2>
-            <Link className="text-link" href="/latest">{copy(locale, 'ताज़ा खबरें देखें', 'Browse latest updates')}</Link>
-          </section>
-        )}
-        <nav className="edition-cities" aria-label={copy(locale, 'उत्तर प्रदेश के शहर', 'Uttar Pradesh cities')}>
-          <strong>{copy(locale, 'शहरों की खबरें', 'City news')}</strong>
-          {cities.slice(0, 8).map((city) => (
-            <Link key={city.slug} href={`/city/${city.slug}`}>{cityTitle(city, locale)}</Link>
-          ))}
-          <Link className="edition-all-cities" href="/region/uttar-pradesh">{copy(locale, 'उत्तर प्रदेश की सभी खबरें', 'All UP coverage')} <span aria-hidden="true">→</span></Link>
-        </nav>
-        {desks.map((desk) => (
-          <section className="more-stories" key={desk.slug}>
-            <div className="section-heading">
-              <h2>{sectionTitle(desk.name, locale)}</h2>
-              <Link href={sectionHref(desk.name)}>{copy(locale, 'और पढ़ें', 'View section')}</Link>
-            </div>
-            <div className="story-grid">
-              {desk.reports.map((article) => (
-                <StoryCard key={article.slug} article={article} written headingLevel={3} />
-              ))}
-            </div>
-          </section>
-        ))}
-        {videos.length > 0 && (
-          <section className="more-stories edition-videos" aria-labelledby="edition-videos">
-            <div className="section-heading">
-              <h2 id="edition-videos">{copy(locale, 'वीडियो रिपोर्ट', 'Video reports')}</h2>
-              <Link href="/watch">{copy(locale, 'सभी वीडियो', 'All videos')} <span aria-hidden="true">→</span></Link>
-            </div>
-            <div className="story-grid">
-              {videos.map((article) => <StoryCard key={article.slug} article={article} headingLevel={3} />)}
-            </div>
-          </section>
-        )}
-        <Suspense fallback={null}>
-          <AirQualityStrip />
-        </Suspense>
-        {settings.showCricketScores !== false && <CricketScoreboard locale={locale} />}
-        <Suspense fallback={null}>
-          <TrendingReels />
-        </Suspense>
-        <Suspense fallback={null}>
-          {settings.showRashifal && <RashifalSection compact />}
-        </Suspense>
+        </div>
+        <div className="edition-city-row">
+          <nav className="edition-cities" aria-label={copy(locale, 'उत्तर प्रदेश के शहर', 'Uttar Pradesh cities')}>
+            <strong>{copy(locale, 'शहरों की खबरें', 'City news')}</strong>
+            {cities.slice(0, 8).map((city) => (
+              <Link key={city.slug} href={`/city/${city.slug}`}>{cityTitle(city, locale)}</Link>
+            ))}
+            <Link className="edition-all-cities" href="/region/uttar-pradesh">{copy(locale, 'उत्तर प्रदेश की सभी खबरें', 'All UP coverage')} <span aria-hidden="true">→</span></Link>
+          </nav>
+          {settings.showRashifal && (
+            <Suspense fallback={null}><RashifalSection teaser /></Suspense>
+          )}
+        </div>
+        <div className="edition-secondary">
+          <div className="edition-desk-stack">
+            {desks.map((desk) => (
+              <section className="more-stories" key={desk.slug}>
+                <div className="section-heading">
+                  <h2>{sectionTitle(desk.name, locale)}</h2>
+                  <Link href={sectionHref(desk.name)}>{copy(locale, 'और पढ़ें', 'View section')}</Link>
+                </div>
+                <div className="story-grid">
+                  {desk.reports.map((article) => (
+                    <StoryCard key={article.slug} article={article} written headingLevel={3} />
+                  ))}
+                </div>
+              </section>
+            ))}
+            {videos.length > 0 && (
+              <section className="more-stories edition-videos" aria-labelledby="edition-videos">
+                <div className="section-heading">
+                  <h2 id="edition-videos">{copy(locale, 'वीडियो रिपोर्ट', 'Video reports')}</h2>
+                  <Link href="/watch">{copy(locale, 'सभी वीडियो', 'All videos')} <span aria-hidden="true">→</span></Link>
+                </div>
+                <div className="story-grid">
+                  {videos.map((article) => <StoryCard key={article.slug} article={article} headingLevel={3} />)}
+                </div>
+              </section>
+            )}
+            <Suspense fallback={null}><TrendingReels /></Suspense>
+          </div>
+          {settings.showCricketScores !== false && (
+            <div className="edition-cricket"><CricketScoreboard locale={locale} /></div>
+          )}
+        </div>
       </main>
       <script type="application/ld+json" nonce={requestHeaders.get('x-nonce') ?? undefined} dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, '\\u003c') }} />
     </>

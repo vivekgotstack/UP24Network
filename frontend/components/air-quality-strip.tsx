@@ -11,7 +11,7 @@ export async function AirQualityStrip() {
   const cities = readings
     .filter((city) => city.observedAt !== null)
     .sort((a, b) => Number(a.stale) - Number(b.stale) || Number(b.featured) - Number(a.featured))
-    .slice(0, 3);
+    .slice(0, 2);
   if (cities.length === 0) return null;
   return (
     <section className={styles.strip} aria-labelledby="air-quality-strip-title">

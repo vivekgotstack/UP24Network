@@ -62,7 +62,9 @@ The homepage uses SportScore's free editorial cricket widget. It updates automat
 ### CPCB air quality
 
 Set `CPCB_API_KEY` in `backend/.env`, prepare and deploy, then enable **CPCB air quality**
-under **Admin → Automations**. Select **Run now** for the first refresh. Each scheduled run
+under **Admin → Automations**. Select **Run now** for the first refresh. The homepage card
+has its own toggle under **Admin → Site settings → Front-page sections**, alongside live cricket
+scores and Daily Rashifal. Each scheduled run
 paginates the data.gov.in resource and matches observations to the configured cities and states.
 PostgreSQL holds the station snapshots and the deployment’s Redis cache serves repeat reads.
 The site labels observations as previous readings after three hours and hides them after 24 hours.

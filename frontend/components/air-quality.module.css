@@ -1,13 +1,18 @@
 .strip {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  align-items: center;
-  gap: 12px 24px;
-  margin: clamp(24px, 4vw, 44px) 0;
-  padding: 12px clamp(12px, 2vw, 24px);
-  border-block: 1px solid var(--line);
-  border-inline-start: 3px solid var(--brand-gold);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin-block-start: 18px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
   background: var(--surface);
+}
+.stripHeading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
 }
 .stripHeading h2 {
   font: 700 18px/1.45 var(--serif);
@@ -18,7 +23,7 @@
 .stripHeading a {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  min-height: 32px;
   font: 600 14px/1.4 var(--sans);
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -31,7 +36,7 @@
 }
 .locations {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 168px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
   gap: 8px;
   min-width: 0;
 }

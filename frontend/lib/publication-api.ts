@@ -16,6 +16,7 @@ export type PublicationSettings = {
   showRashifal: boolean;
   showVideo: boolean;
   showCricketScores: boolean;
+  showAirQuality: boolean;
   grievanceOfficerName?: string | null;
   grievanceEmail?: string | null;
   version: number;
@@ -34,6 +35,7 @@ const defaults: PublicationSettings = {
   showRashifal: true,
   showVideo: true,
   showCricketScores: true,
+  showAirQuality: true,
   version: 0,
   updatedAt: '',
 };
