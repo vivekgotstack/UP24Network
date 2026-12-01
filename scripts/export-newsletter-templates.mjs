@@ -12,19 +12,21 @@ function button(href, label) {
   return `<a href="${href}" style="display:inline-block;background-color:#082669;color:#ffffff;padding:11px 18px;border-radius:6px;text-decoration:none;font-weight:bold;">${label}</a>`;
 }
 
-function render(title, body, footer = '') {
-  const slots = { title, body, site, footer };
+function render(title, preview, body, footer = '') {
+  const slots = { title, preview, body, site, footer };
   return layout.replace(/\[\[([a-z]+)]]/g, (_, name) => slots[name]);
 }
 
 const confirmation = render(
   'Confirm your newsletter subscription',
+  'Confirm your email address to receive The Morning Express newsletter.',
   `<p style="margin:0 0 16px;">Confirm your email address to start receiving The Morning Express newsletter.</p>
    ${button('{{ doubleoptin }}', 'Confirm subscription')}
    <p style="margin:20px 0 0;color:#42526a;font-size:14px;">If you did not sign up, you can ignore this email.</p>`,
 );
 const campaign = render(
   'The Morning Express newsletter',
+  'The latest reporting from Lucknow and across Uttar Pradesh.',
   `<!-- Replace this introduction and add the edition's headlines and links here. -->
    <p style="margin:0 0 16px;">Read the latest reporting from Lucknow, across Uttar Pradesh and beyond.</p>
    ${button(`${site}/latest`, 'Read the latest news')}`,

@@ -35,7 +35,7 @@ class BrevoMailTransport implements MailTransport {
         if (!configured()) throw new IllegalStateException("Email delivery is not configured");
         try {
             client.post().uri("/smtp/email").header("api-key",apiKey).contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("sender",Map.of("email",senderEmail,"name",PublicationBrand.NAME),
+                    .body(Map.of("sender",Map.of("email",senderEmail,"name",PublicationBrand.DISPLAY_NAME),
                             "to",List.of(Map.of("email",mail.recipient())),"subject",mail.subject(),
                             "headers",Map.of("IdempotencyKey",deliveryId.toString()),
                             "htmlContent",mail.html(),"tags",List.of(mail.tag())))
