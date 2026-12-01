@@ -73,6 +73,7 @@ export type ArticleFilters = {
   q?: string;
   videoOnly?: boolean;
   writtenOnly?: boolean;
+  leadSection?: string;
   page?: string;
   size?: number;
 };
@@ -84,6 +85,7 @@ export async function getArticlePage(filters: ArticleFilters = {}): Promise<Arti
   if (filters.q) parameters.set('q', filters.q.slice(0, 200));
   if (filters.videoOnly) parameters.set('videoOnly', 'true');
   if (filters.writtenOnly) parameters.set('writtenOnly', 'true');
+  if (filters.leadSection) parameters.set('leadSection', filters.leadSection);
   const page = Number(filters.page);
   parameters.set(
     'page',

@@ -8,13 +8,17 @@ import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ContinueStoryButton } from '@/components/newsroom/continue-story-button';
 import { textLanguage } from '@/lib/language';
+import { homeLeadScope, sections } from '@/lib/sections';
 import { useNewsroomResource } from '@/lib/session';
 import type { Account } from '@/lib/cms';
 import type { ManagedArticle } from '@/lib/newsroom/types';
 import {
   articleDesk,
   articlePagePath,
+  editionLeadsPath,
   type DeskPage,
+  type EditionLead,
+  type LeadPlacement,
   type LifecycleAction,
 } from '@/lib/newsroom/articles';
 import styles from './article-admin.module.css';
@@ -58,6 +62,12 @@ export function ArticleWorkspace({
   const resource = useNewsroomResource<DeskPage>(user, articlePagePath(filter, search, page));
   const rows = resource.data?.items ?? [];
   const administrator = user.role === 'ADMIN';
+  const leads = useNewsroomResource<EditionLead[]>(
+    user,
+    editionLeadsPath,
+    administrator && !trashMode,
+  );
+  const leadByScope = new Map(leads.data?.map(({ scope, articleId }) => [scope, articleId]));
   const refresh = () =>
     client.invalidateQueries({
       predicate: (entry) =>
@@ -92,13 +102,35 @@ export function ArticleWorkspace({
     onSuccess: (count, input) =>
       setNotice(`${labels[input.command]} completed for ${count} report${count === 1 ? '' : 's'}.`),
   });
+  const placement = useMutation({
+    mutationFn: ({
+      row,
+      scope,
+      selected,
+    }: {
+      row: ManagedArticle;
+      scope: LeadPlacement;
+      selected: boolean;
+    }) => articleDesk.selectLead(row, scope, selected),
+    onSettled: refresh,
+    onSuccess: (_, { scope, selected }) => {
+      const label = scope === 'HOME' ? 'Homepage lead' : 'Section lead';
+      setNotice(selected ? `${label} set for today’s edition.` : `${label} cleared.`);
+    },
+  });
   const request = (command: Command, articles: ManagedArticle[]) => {
     action.reset();
+    placement.reset();
     setNotice('');
     setConfirmation({ command, articles });
   };
+  const pickLead = (row: ManagedArticle, scope: LeadPlacement, selected: boolean) => {
+    action.reset();
+    setNotice('');
+    placement.mutate({ row, scope, selected });
+  };
   const chosen = rows.filter((row) => selected.includes(row.id));
-  const busy = action.isPending;
+  const busy = action.isPending || placement.isPending;
   return (
     <section>
       <div className="cms-section-heading">
@@ -109,8 +141,11 @@ export function ArticleWorkspace({
         <div className="cms-row-actions">
           <Button
             variant="outline"
-            disabled={busy || resource.isFetching}
-            onClick={() => void resource.refetch()}
+            disabled={busy || resource.isFetching || leads.isFetching}
+            onClick={() => {
+              void resource.refetch();
+              void leads.refetch();
+            }}
           >
             {resource.isFetching ? 'Refreshing…' : 'Refresh'}
           </Button>
@@ -139,6 +174,11 @@ export function ArticleWorkspace({
       {user.role === 'EDITOR' && (
         <p className="cms-muted">
           Complete the reporting and verification checks to publish a draft or update a live report.
+        </p>
+      )}
+      {administrator && !trashMode && (
+        <p className="cms-muted">
+          Choose one homepage lead and one lead per section. Picks expire at midnight India time.
         </p>
       )}
       <div className="desk-filters">
@@ -191,9 +231,9 @@ export function ArticleWorkspace({
           </Button>
         </div>
       )}
-      {action.error && (
+      {(action.error || placement.error || leads.error) && (
         <p className="inline-error" role="alert">
-          {action.error.message}
+          {(action.error ?? placement.error ?? leads.error)?.message}
         </p>
       )}
       {notice && (
@@ -357,6 +397,32 @@ export function ArticleWorkspace({
                       Breaking news
                     </label>
                   )}
+                  {!trashMode &&
+                    administrator &&
+                    row.status === 'PUBLISHED' &&
+                    sections.includes(row.article.category) &&
+                    !['Videos', 'Trending Reels', 'Rashifal'].includes(row.article.category) && (
+                      <>
+                        <label className="cms-toggle">
+                          <input
+                            type="checkbox"
+                            checked={leadByScope.get(homeLeadScope) === row.id}
+                            disabled={busy || !leads.data}
+                            onChange={(event) => pickLead(row, 'HOME', event.target.checked)}
+                          />
+                          Today’s main
+                        </label>
+                        <label className="cms-toggle">
+                          <input
+                            type="checkbox"
+                            checked={leadByScope.get(row.article.category) === row.id}
+                            disabled={busy || !leads.data}
+                            onChange={(event) => pickLead(row, 'SECTION', event.target.checked)}
+                          />
+                          Section lead
+                        </label>
+                      </>
+                    )}
                   {administrator && (
                     <>
                       {!trashMode && (

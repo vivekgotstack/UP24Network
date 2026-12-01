@@ -55,7 +55,7 @@ export const emptyDraft: Draft = {
   title: '',
   slug: '',
   summary: '',
-  category: 'Uttar Pradesh',
+  category: '',
   city: '',
   region: '',
   image: '',

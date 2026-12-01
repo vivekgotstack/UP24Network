@@ -29,6 +29,9 @@ export type ArticleActivity = {
   evidence?: { changeSummary: string; verificationNotes: string } | null;
 };
 export type LifecycleAction = 'ARCHIVE' | 'TRASH' | 'RESTORE';
+export type LeadPlacement = 'HOME' | 'SECTION';
+export type EditionLead = { scope: string; articleId: string };
+export const editionLeadsPath = 'admin/articles/leads';
 export function articlePagePath(status = 'ALL', q = '', page = 1, size = 20) {
   return `admin/articles/browse?${new URLSearchParams({ status, q, page: String(page), size: String(size) })}`;
 }
@@ -44,6 +47,12 @@ export const articleDesk = {
       version: article.version,
       published,
       breaking,
+    }),
+  selectLead: (article: ManagedArticle, placement: LeadPlacement, selected: boolean) =>
+    cms<void>(`admin/articles/${article.id}/lead`, 'PUT', {
+      version: article.version,
+      placement,
+      selected,
     }),
   releaseByEditor: (id: string, submission: ReviewSubmission) =>
     cms<ManagedArticle>(`admin/articles/${id}/editor-publication`, 'POST', submission),

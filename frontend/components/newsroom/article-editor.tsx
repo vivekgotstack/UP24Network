@@ -23,6 +23,7 @@ import { canonicalReelUrl, trendingReelsCategory } from '@/lib/instagram';
 import styles from './article-admin.module.css';
 
 import { cities, regions } from '@/lib/regions';
+import { sections } from '@/lib/sections';
 import {
   toDraft,
   slugify,
@@ -111,7 +112,7 @@ export function ArticleEditor({
     if (touched.current || article) return;
     const next = {
       ...toDraft(),
-      category: workflow.data.defaultCategory || 'Uttar Pradesh',
+      category: workflow.data.defaultCategory,
       city: workflow.data.defaultCity,
     };
     const known = cities.find((item) =>
@@ -154,6 +155,7 @@ export function ArticleEditor({
     }));
   }
   function validated(forReview: boolean): SaveArticle {
+    if (!sections.includes(draft.category)) throw new Error('Choose a news section for this report.');
     const reelUrl = reelArticle ? canonicalReelUrl(draft.reelUrl) : null;
     if (reelArticle && !reelUrl)
       throw new Error(

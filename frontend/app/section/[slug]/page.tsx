@@ -41,7 +41,11 @@ export default async function SectionPage({ params, searchParams }: Props) {
   const results =
     section.name === 'Rashifal'
       ? null
-      : await getArticlePage({ categories: sectionCategories(section), page: filters.page });
+      : await getArticlePage({
+          categories: sectionCategories(section),
+          leadSection: section.name,
+          page: filters.page,
+        });
   const children = newsSections.filter((item) => item.parent === (section.parent ?? section.slug));
   const parent = newsSections.find((item) => item.slug === section.parent);
   const sectionLabel = sectionTitle(section.name, locale);

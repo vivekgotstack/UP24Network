@@ -48,12 +48,14 @@ class ArticleStore implements ArticleDesk {
                 .stream().map(Managed::article).toList();
     }
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    @Cacheable(cacheNames="article-discovery",condition="@articleCacheInvalidation.readable()")
+    @Cacheable(cacheNames="article-discovery",condition="#query.leadSection() == null && @articleCacheInvalidation.readable()")
     @Override public ArticlePage browse(ArticleQuery query) {
         var sql = new StringBuilder(" FROM article_record WHERE status='PUBLISHED' AND published_at<=CURRENT_TIMESTAMP");
         Map<String, Object> parameters = new HashMap<>();
         if (!query.region().isEmpty()) {
-            sql.append(" AND region=:region");
+            sql.append(query.region().equals("uttar-pradesh")
+                    ? " AND (region=:region OR (region='' AND category='Uttar Pradesh'))"
+                    : " AND region=:region");
             parameters.put("region", query.region());
         }
         if (!query.categories().isEmpty()) {
@@ -79,7 +81,16 @@ class ArticleStore implements ArticleDesk {
         int pages = ArticlePage.pages(total, query.size()), page = Math.min(query.page(), pages);
         parameters.put("limit", query.size());
         parameters.put("offset", (long) (page - 1) * query.size());
-        var items = named.query("SELECT "+SUMMARY_COLUMNS + sql + " ORDER BY published_at DESC,id DESC LIMIT :limit OFFSET :offset", parameters, (row,index)->ArticleRows.summary(row))
+        String order = "published_at DESC,id DESC";
+        if (query.leadSection() != null) {
+            parameters.put("leadSection", query.leadSection());
+            order = """
+                    CASE WHEN %s AND (:leadSection = '@home' OR category = :leadSection) AND id = (
+                        SELECT article_id FROM article_edition_lead WHERE scope = :leadSection AND edition_day = %s
+                    ) THEN 0 ELSE 1 END,
+                    """.formatted(ArticleEditionLeads.ELIGIBLE_CATEGORY, ArticleEditionLeads.EDITION_DAY) + order;
+        }
+        var items = named.query("SELECT "+SUMMARY_COLUMNS + sql + " ORDER BY " + order + " LIMIT :limit OFFSET :offset", parameters, (row,index)->ArticleRows.summary(row))
                 .stream().map(Managed::article).toList();
         return new ArticlePage(items, total, page, query.size(), pages);
     }
@@ -144,6 +155,7 @@ class ArticleStore implements ArticleDesk {
     @Transactional @Override public Managed publish(UUID id,long version,boolean published,boolean breaking,UUID actor) {
         if(jdbc.update("UPDATE article_record SET status=?,breaking=?,published_at=CASE WHEN ? THEN COALESCE(published_at,CURRENT_TIMESTAMP) ELSE published_at END,edited_by=?,manual_override=TRUE,version=version+1,updated_at=CURRENT_TIMESTAMP WHERE id=? AND version=? AND status IN ('DRAFT','PUBLISHED')",
                 published?"PUBLISHED":"DRAFT",published&&breaking,published,actor,id,version)==0) concurrentChange(id);
+        if (!published) jdbc.update("DELETE FROM article_edition_lead WHERE article_id=?", id);
         if (actor!=null) lifecycle.record(id,published?"PUBLISH":"UNPUBLISH",actor,version+1);
         events.publishEvent(new ArticleChanged(id));
         return find(id).orElseThrow();

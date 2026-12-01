@@ -57,7 +57,12 @@ export async function PlaceCoverage({
   const region = regions.find((item) => item.slug === (city?.region ?? slug))!;
   const localCities = regionCities(region.slug);
   const [result, locale] = await Promise.all([
-    getArticlePage({ region: region.slug, cities: city?.aliases, page }),
+    getArticlePage({
+      region: region.slug,
+      cities: city?.aliases,
+      leadSection: !city && region.slug === 'uttar-pradesh' ? 'Uttar Pradesh' : undefined,
+      page,
+    }),
     getReaderLocale(),
   ]);
   const name = placeLabel(place, locale);

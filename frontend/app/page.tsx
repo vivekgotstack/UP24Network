@@ -6,7 +6,7 @@ import { redirect } from 'next/navigation';
 import { SiteHeader } from '@/components/site-header';
 import { StoryCard } from '@/components/story-card';
 import { getArticlePage } from '@/lib/articles';
-import { newsSections, sectionHref, sectionCategories, sectionTitle } from '@/lib/sections';
+import { homeLeadScope, newsSections, sectionHref, sectionCategories, sectionTitle } from '@/lib/sections';
 import { cities, cityTitle } from '@/lib/regions';
 import { RashifalSection } from '@/components/rashifal-section';
 import { AirQualityStrip } from '@/components/air-quality-strip';
@@ -23,7 +23,7 @@ const origin = process.env.SITE_URL ?? 'http://127.0.0.1:3000';
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getReaderLocale();
-  const title = copy(locale, 'यूपी न्यूज़ और उत्तर प्रदेश की ताज़ा खबरें', 'UP News and Latest Uttar Pradesh Headlines');
+  const title = copy(locale, 'आज की प्रमुख खबरें और यूपी न्यूज़', 'Today’s Top Stories and UP News');
   const description = copy(
     locale,
     'लखनऊ, कानपुर, वाराणसी, प्रयागराज और उत्तर प्रदेश के अन्य शहरों से ताज़ा खबरें, स्थानीय रिपोर्ट और वीडियो।',
@@ -50,27 +50,31 @@ export default async function Home({
   if (filters.view === 'latest') redirect('/latest');
   const publicationSettings = getPublicationSettings();
   const [written, settings, locale, requestHeaders, videos] = await Promise.all([
-    getArticlePage({ writtenOnly: true, size: 48 }),
+    getArticlePage({ writtenOnly: true, leadSection: homeLeadScope, size: 48 }),
     publicationSettings,
     getReaderLocale(),
     headers(),
     publicationSettings.then(async ({ showVideo }) => showVideo ? (await getArticlePage({ categories: ['Videos'], videoOnly: true, size: 3 })).items : []),
   ]);
   const [lead, ...remaining] = written.items;
+  const recent = remaining.slice(0, 5);
   const deskReports = remaining.slice(5);
+  const placed = new Set([...videos, ...recent, ...(lead ? [lead] : [])].map(({ slug }) => slug));
   const now = new Date();
   const date = new Intl.DateTimeFormat(locale === 'hi' ? 'hi-IN' : 'en-IN', {
     dateStyle: 'full',
     timeZone: 'Asia/Kolkata',
   }).format(now);
-  const desks = newsSections
-    .filter((section) => !section.parent && !['Videos', 'Rashifal'].includes(section.name))
-    .map((section) => ({
-      ...section,
-      reports: deskReports.filter((article) => sectionCategories(section).includes(article.category)).slice(0, 3),
-    }))
-    .filter(({ reports }) => reports.length >= 2)
-    .slice(0, 4);
+  const desks = [];
+  for (const section of newsSections) {
+    if (section.parent || ['uttar-pradesh', 'videos', 'rashifal'].includes(section.slug)) continue;
+    const categories = sectionCategories(section);
+    const reports = deskReports.filter(({ slug, category }) => !placed.has(slug) && categories.includes(category)).slice(0, 3);
+    if (reports.length < 2) continue;
+    desks.push({ ...section, reports });
+    for (const { slug } of reports) placed.add(slug);
+    if (desks.length === 4) break;
+  }
   const home = new URL('/', origin).href;
   const publisher = `${home}#publisher`;
   const channels = getPublicationChannels().map(({ url }) => url);
@@ -86,18 +90,19 @@ export default async function Home({
       <SiteHeader home />
       <main id="main-content" className="news-home">
         <header className="edition-heading" id="stories">
-          <h1>{copy(locale, 'उत्तर प्रदेश की ताज़ा खबरें', 'Uttar Pradesh news')}</h1>
+          <h1>{copy(locale, 'आज की प्रमुख खबरें', 'Today’s Top Stories')}</h1>
           <time dateTime={new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeZone: 'Asia/Kolkata' }).format(now)}>{date}</time>
         </header>
         {lead ? (
-          <div className={`edition-grid${remaining.length ? '' : ' edition-grid-single'}`}>
+          <div className={`edition-grid${recent.length ? '' : ' edition-grid-single'}`}>
             <StoryCard article={lead} lead written />
-            {remaining.length > 0 && (
+            {recent.length > 0 && (
               <section className="edition-rail" aria-labelledby="recent-articles">
                 <div className="section-heading">
-                  <h2 id="recent-articles">{copy(locale, 'हाल की रिपोर्ट', 'Recent articles')}</h2>
+                  <h2 id="recent-articles">{copy(locale, 'नई रिपोर्ट', 'Latest reports')}</h2>
+                  <Link href="/latest">{copy(locale, 'सभी अपडेट', 'All updates')}</Link>
                 </div>
-                {remaining.slice(0, 5).map((article) => (
+                {recent.map((article) => (
                   <StoryCard key={article.slug} article={article} compact written headingLevel={3} />
                 ))}
               </section>
@@ -150,20 +155,6 @@ export default async function Home({
         <Suspense fallback={null}>
           {settings.showRashifal && <RashifalSection compact />}
         </Suspense>
-        <section className="section-directory">
-          <div className="section-heading">
-            <h2>{copy(locale, 'समाचार विभाग', 'News sections')}</h2>
-          </div>
-          <nav aria-label={copy(locale, 'खबरों के विभाग', 'News sections')}>
-            {newsSections
-              .filter((s) => s.name !== 'Videos')
-              .map((section) => (
-                <Link key={section.slug} href={sectionHref(section.name)}>
-                  <span>{sectionTitle(section.name, locale)}</span>
-                </Link>
-              ))}
-          </nav>
-        </section>
       </main>
       <script type="application/ld+json" nonce={requestHeaders.get('x-nonce') ?? undefined} dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, '\\u003c') }} />
     </>

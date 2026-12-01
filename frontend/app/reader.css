@@ -697,33 +697,6 @@
     padding-top: 15px;
     font-size: 14px;
   }
-  .section-directory {
-    margin: 60px 0 20px;
-  }
-  .section-directory nav {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    border-top: 1px solid var(--line);
-    border-left: 1px solid var(--line);
-  }
-  .section-directory a {
-    display: grid;
-    gap: 6px;
-    padding: 22px 20px;
-    border-right: 1px solid var(--line);
-    border-bottom: 1px solid var(--line);
-    transition: background 200ms;
-  }
-  .section-directory a:hover {
-    background: var(--surface);
-  }
-  .section-directory span {
-    font: 700 20px/1.7 var(--serif);
-  }
-  .section-directory small {
-    color: var(--muted);
-    font-size: 12px;
-  }
   .text-link {
     text-decoration: underline;
     text-underline-offset: 5px;
@@ -1241,9 +1214,6 @@
       grid-column: auto;
       padding-left: 22px;
     }
-    .section-directory nav {
-      grid-template-columns: repeat(3, 1fr);
-    }
   }
   @media (max-width: 800px) {
     .footer-main {
@@ -1357,9 +1327,6 @@
     }
     .watch-heading h2 {
       font-size: 32px;
-    }
-    .section-directory nav {
-      grid-template-columns: 1fr 1fr;
     }
     .article-heading h1 {
       font-size: 36px;
@@ -1527,18 +1494,6 @@
     }
     .watch-feature > h3 {
       font-size: 23px;
-    }
-    .section-directory {
-      margin-top: 40px;
-    }
-    .section-directory a {
-      padding: 18px 13px;
-    }
-    .section-directory span {
-      font-size: 18px;
-    }
-    .section-directory small {
-      font-size: 11px;
     }
     .watch-page-heading {
       display: block;
@@ -2024,9 +1979,6 @@
     }
     .cms-job-heading {
       align-items: center;
-    }
-    .section-directory nav {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .cms-job-list .cms-row-actions > label {
       flex-wrap: wrap;

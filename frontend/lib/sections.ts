@@ -310,6 +310,7 @@ export function sectionCategories(section: NewsSection): string[] {
 }
 
 export const sections = newsSections.map((section) => section.name);
+export const homeLeadScope = '@home';
 export function sectionHref(name: string) {
   const section = newsSections.find((section) => section.name === name);
   if (section?.slug === 'uttar-pradesh') return '/region/uttar-pradesh';

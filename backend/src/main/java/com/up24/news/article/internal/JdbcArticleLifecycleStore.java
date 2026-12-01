@@ -49,6 +49,7 @@ class JdbcArticleLifecycleStore implements ArticleLifecycleStore {
     }
     @Override public void transition(UUID id, String status, UUID actorId) {
         jdbc.update("UPDATE article_record SET status=?,breaking=FALSE,manual_override=TRUE,edited_by=?,version=version+1,updated_at=CURRENT_TIMESTAMP WHERE id=?",status,actorId,id);
+        jdbc.update("DELETE FROM article_edition_lead WHERE article_id=?", id);
     }
     @Override public void purge(Locked article, UUID actorId) {
         if (article.upstreamKey()!=null) jdbc.update("INSERT INTO article_suppressed_source(upstream_key,actor_id) VALUES (?,?) ON CONFLICT DO NOTHING",article.upstreamKey(),actorId);
@@ -64,7 +65,7 @@ class JdbcArticleLifecycleStore implements ArticleLifecycleStore {
     }
     @Override public boolean restore(UUID id, long version, UUID actorId) {
         try {
-            return jdbc.update("""
+            boolean restored = jdbc.update("""
                     UPDATE article_record a SET title=r.snapshot->>'title',slug=r.snapshot->>'slug',
                         summary=r.snapshot->>'summary',category=r.snapshot->>'category',city=COALESCE(r.snapshot->>'city',''),
                         author=r.snapshot->>'author',image=r.snapshot->>'image',image_alt=COALESCE(r.snapshot->>'image_alt',''),
@@ -77,6 +78,8 @@ class JdbcArticleLifecycleStore implements ArticleLifecycleStore {
                         updated_byline=r.snapshot->>'updated_byline'
                     FROM article_revision r WHERE a.id=? AND r.article_id=a.id AND r.version=?
                     """,actorId,id,version)>0;
+            if (restored) jdbc.update("DELETE FROM article_edition_lead WHERE article_id=?", id);
+            return restored;
         } catch(DuplicateKeyException exception) {
             throw new ArticleOperationException(ArticleOperationException.Reason.CONFLICT,"That historical URL is now used by another report. Edit its slug before restoring this revision.");
         }
