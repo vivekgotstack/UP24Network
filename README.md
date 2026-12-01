@@ -29,6 +29,14 @@ Put production secrets in **`backend/.env`** using unquoted `KEY=value` lines. O
 | `UP24_MEDIA_CDN_URL` | CloudFront HTTPS origin with no path |
 | `ASTROLOGICS_API_KEY`, `WEATHERBIT_API_KEY` | Optional keys for Rashifal and air quality |
 | `NEWSLETTER_LIST_ID`, `NEWSLETTER_DOI_TEMPLATE_ID` | Optional Brevo double opt-in list and template IDs |
+
+Run `node scripts/export-newsletter-templates.mjs` to export the branded Brevo HTML to
+`.local/newsletter-templates/`. Use `confirmation.html` in the double opt-in template
+identified by `NEWSLETTER_DOI_TEMPLATE_ID` with the subject “Confirm your newsletter subscription”.
+Use `campaign.html` as the starting template for each edition. Keep Brevo’s confirmation and
+unsubscribe links when editing. Set `SITE_URL` before exporting if the public domain changes.
+
+The local preview mailbox includes branded HTML alongside the text copies of sign-in and recovery codes.
 | `YOUTUBE_API_KEY` | Optional YouTube Data API key. The feed also supports RSS |
 
 **`frontend/.env.production`** holds public configuration. Deployment preparation defaults to `SITE_INDEXABLE=true` for `https://themorningexpres.com` and `false` for new preview origins. Set `SITE_INDEXABLE` explicitly to override that default. After changing it, rerun deployment preparation and deploy. Verify that the live `/robots.txt` allows crawling and lists `/sitemap-index.xml`. Compose sets `NEWS_API_URL`, and deployment uses the backend CloudFront origin when `MEDIA_CDN_URL` is empty. Set `ANDROID_SHA256_CERT_FINGERPRINTS` when configuring Android App Links. To show official social links, set the relevant `YOUTUBE_CHANNEL_URL`, `FACEBOOK_PAGE_URL`, `INSTAGRAM_PROFILE_URL`, or `X_PROFILE_URL`. For local overrides use `frontend/.env.local`.

@@ -15,19 +15,26 @@ import java.time.Instant;
 @Primary
 @Profile("local-preview")
 class PreviewLoginCodeDelivery implements LoginCodeDelivery, PasswordRecoveryDelivery {
+    private final BrandedMail brandedMail;
+
+    PreviewLoginCodeDelivery(BrandedMail brandedMail) {
+        this.brandedMail = brandedMail;
+    }
+
     @Override public boolean configured() { return true; }
     @Override public void send(String recipient,String code,Instant expiresAt) {
-        write(recipient,code,expiresAt,"latest-message.txt");
+        write(recipient, code, expiresAt, "latest-message", false);
     }
     @Override public void sendRecovery(String recipient,String code,Instant expiresAt) {
-        write(recipient,code,expiresAt,"latest-recovery.txt");
+        write(recipient, code, expiresAt, "latest-recovery", true);
     }
-    private void write(String recipient,String code,Instant expiresAt,String filename) {
+    private void write(String recipient, String code, Instant expiresAt, String filename, boolean recovery) {
         try {
             Path mailbox=Path.of(".local","preview-mailbox").toAbsolutePath().normalize();
             Files.createDirectories(mailbox);
             // A single local mailbox avoids turning recipient input into filesystem paths.
-            Files.writeString(mailbox.resolve(filename),"To: "+recipient+"\nCode: "+code+"\nExpires: "+expiresAt+"\nLocal preview only. No email was sent.\n");
+            Files.writeString(mailbox.resolve(filename + ".html"), brandedMail.code(recipient, code, expiresAt, recovery).html());
+            Files.writeString(mailbox.resolve(filename + ".txt"),"To: "+recipient+"\nCode: "+code+"\nExpires: "+expiresAt+"\nLocal preview only. No email was sent.\n");
         } catch(IOException exception) { throw new IllegalStateException("Could not deliver to the local preview mailbox"); }
     }
 }

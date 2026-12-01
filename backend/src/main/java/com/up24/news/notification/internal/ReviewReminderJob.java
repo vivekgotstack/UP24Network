@@ -27,12 +27,15 @@ class ReviewReminderJob implements ReviewReminderDelivery, JobHandler {
     private final BackgroundJobs jobs;
     private final MailTransport transport;
     private final ObjectMapper json;
+    private final BrandedMail brandedMail;
     private final boolean preview;
 
-    ReviewReminderJob(BackgroundJobs jobs, MailTransport transport, ObjectMapper json, Environment environment) {
+    ReviewReminderJob(BackgroundJobs jobs, MailTransport transport, ObjectMapper json, Environment environment,
+                      BrandedMail brandedMail) {
         this.jobs = jobs;
         this.transport = transport;
         this.json = json;
+        this.brandedMail = brandedMail;
         this.preview = environment.acceptsProfiles(Profiles.of("local-preview"));
     }
 
@@ -51,17 +54,18 @@ class ReviewReminderJob implements ReviewReminderDelivery, JobHandler {
                 || notice.pendingCount() < 1 || notice.reviewLink() == null) throw new PermanentJobFailure();
         String subject = PublicationBrand.NAME + " daily editorial review";
         boolean single = notice.pendingCount() == 1;
-        String body = notice.pendingCount() + (single ? " contribution from " : " contributions from ") + notice.contributor()
-                + (single ? " needs" : " need") + " editorial review as of " + DATE.format(notice.day()) + " (India time).\n\n"
-                + "Open the private review queue to check the current batch and decide which items to approve.\n"
-                + notice.reviewLink().toASCIIString() + "\n\nYou’ll need to sign in as the administrator.";
+        String details = notice.pendingCount() + (single ? " contribution from " : " contributions from ") + notice.contributor()
+                + (single ? " needs" : " need") + " editorial review as of " + DATE.format(notice.day()) + " (India time).";
+        String html = brandedMail.review(details, notice.reviewLink());
         if (preview) {
             Path mailbox = Path.of(".local", "preview-mailbox");
             Files.createDirectories(mailbox);
+            Files.writeString(mailbox.resolve("review-notice-" + id + ".html"), html);
             Files.writeString(mailbox.resolve("review-notice-" + id + ".txt"),
-                    "To: " + notice.recipient() + "\nSubject: " + subject + "\n\n" + body + "\n\nLocal preview only.");
+                    "To: " + notice.recipient() + "\nSubject: " + subject + "\n\n" + details
+                            + "\n" + notice.reviewLink().toASCIIString() + "\n\nLocal preview only.");
         } else {
-            transport.deliver(id, new MailMessage(notice.recipient(), subject, body, "editorial-review"));
+            transport.deliver(id, new MailMessage(notice.recipient(), subject, html, "editorial-review"));
         }
     }
 }

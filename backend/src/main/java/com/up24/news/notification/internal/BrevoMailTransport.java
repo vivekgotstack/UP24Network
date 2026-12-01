@@ -38,7 +38,7 @@ class BrevoMailTransport implements MailTransport {
                     .body(Map.of("sender",Map.of("email",senderEmail,"name",PublicationBrand.NAME),
                             "to",List.of(Map.of("email",mail.recipient())),"subject",mail.subject(),
                             "headers",Map.of("IdempotencyKey",deliveryId.toString()),
-                            "textContent",mail.body(),"tags",List.of(mail.tag())))
+                            "htmlContent",mail.html(),"tags",List.of(mail.tag())))
                     .exchange((request,response) -> {
                         if(response.getStatusCode().is2xxSuccessful()) return true;
                         byte[] body=response.getBody().readNBytes(8193);
