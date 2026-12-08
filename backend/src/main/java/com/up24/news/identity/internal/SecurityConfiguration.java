@@ -5,10 +5,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.authentication.AuthenticationProvider;
-import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
-import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.core.userdetails.UserDetailsPasswordService;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -30,15 +26,6 @@ class SecurityConfiguration {
     @Bean
     PasswordEncoder passwordEncoder() {
         return PasswordEncoderFactories.createDelegatingPasswordEncoder();
-    }
-
-    @Bean
-    AuthenticationProvider authenticationProvider(UserDetailsService users,
-            UserDetailsPasswordService passwords, PasswordEncoder encoder) {
-        var provider = new DaoAuthenticationProvider(users);
-        provider.setPasswordEncoder(encoder);
-        provider.setUserDetailsPasswordService(passwords);
-        return provider;
     }
 
     @Bean
@@ -72,7 +59,7 @@ class SecurityConfiguration {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/media/**", "/api/publication/**")
                         .permitAll()
-                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/air-quality").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/air-quality", "/api/youtube-feed").permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.HEAD, "/media/**").permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/auth/password/request",
                                 "/api/auth/password/reset")

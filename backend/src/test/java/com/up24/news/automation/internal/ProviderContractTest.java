@@ -5,12 +5,14 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.up24.news.horoscope.HoroscopeEdition;
 import org.junit.jupiter.api.Test;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.time.LocalDate;
 import static org.assertj.core.api.Assertions.*;
 
 class ProviderContractTest {
     private final ObjectMapper json = new ObjectMapper();
     private final LocalDate date = LocalDate.of(2026, 11, 12);
+    private final Instant now = Instant.parse("2026-11-12T05:00:00Z");
 
     private ObjectNode edition() {
         var root = json.createObjectNode();

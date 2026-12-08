@@ -21,6 +21,7 @@ $defaults = [ordered]@{
     UP24_VIDEO_FFMPEG = 'ffmpeg'
     UP24_VIDEO_FFPROBE = 'ffprobe'
     UP24_MEDIA_CDN_URL = ''
+    UP24_MEDIA_CLOUDFRONT_DISTRIBUTION_ID = ''
     AWS_ACCESS_KEY_ID = ''
     AWS_SECRET_ACCESS_KEY = ''
     AWS_SESSION_TOKEN = ''

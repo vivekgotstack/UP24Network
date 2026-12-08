@@ -12,6 +12,7 @@ interface ArticleLifecycleStore {
     Optional<Locked> lock(UUID id);
     void transition(UUID id, String status, UUID actorId);
     void purge(Locked article, UUID actorId);
+    List<String> mediaUrls(UUID id);
     List<ArticleLifecycle.Revision> revisions(UUID id);
     Optional<ArticleDesk.Managed> revision(UUID id, long version);
     boolean restore(UUID id, long version, UUID actorId);

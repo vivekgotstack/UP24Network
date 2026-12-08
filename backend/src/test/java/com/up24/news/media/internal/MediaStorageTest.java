@@ -7,6 +7,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -15,6 +16,9 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import software.amazon.awssdk.services.cloudfront.CloudFrontClient;
+import software.amazon.awssdk.services.cloudfront.model.CloudFrontException;
+import software.amazon.awssdk.services.cloudfront.model.CreateInvalidationRequest;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -27,6 +31,7 @@ import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -134,7 +139,7 @@ class MediaStorageTest {
     @Test void aFailedPhysicalRemovalIsRetriedAndStillCountsTowardStorageAllowance() throws Exception {
         var broken=mock(BinaryStorage.class);
         doThrow(new IOException("temporary storage failure")).when(broken).delete(any(StorageLocation.class));
-        var retry=new UnusedMediaCleanup(store,broken);
+        var retry=new UnusedMediaCleanup(store,broken,mock(MediaCacheInvalidation.class));
         var media=new MediaService(store,files,usage,Clock.systemUTC(),baseline+red.length,retry);
         var asset=tx.execute(status -> media.upload("retry.webp",red,1000,actor));
         tx.executeWithoutResult(status -> media.remove(asset.id()));
@@ -143,8 +148,82 @@ class MediaStorageTest {
         assertThat(media.list(1,24).storedBytes()).isEqualTo(baseline+red.length);
         assertThat(jdbc.queryForObject("SELECT attempts FROM media_pending_deletion WHERE asset_id=?",Integer.class,asset.id())).isEqualTo(1);
         cleanup.removeIfUnreferenced(asset.id());
+        assertThat(DIRECTORY.resolve(asset.id()+".webp")).exists();
+        jdbc.update("UPDATE media_pending_deletion SET next_attempt_at=CURRENT_TIMESTAMP WHERE asset_id=?",asset.id());
+        cleanup.removeIfUnreferenced(asset.id());
         assertThat(store.deletions(asset.id())).isEmpty();
         assertThat(DIRECTORY.resolve(asset.id()+".webp")).doesNotExist();
         assertThat(media.list(1,24).storedBytes()).isEqualTo(baseline);
+    }
+
+    @Test void aRetryCannotDeleteAnIdenticalImageWhileItIsBeingUploadedAgain() throws Exception {
+        var media=service(baseline+red.length);
+        var asset=tx.execute(status -> media.upload("first.webp",red,1000,actor));
+        tx.executeWithoutResult(status -> {
+            store.lockQuota();
+            store.delete(asset.id());
+        });
+
+        var deleting=new CountDownLatch(1);
+        var uploadStarted=new CountDownLatch(1);
+        var storage=mock(BinaryStorage.class);
+        doAnswer(call -> {
+            deleting.countDown();
+            if (!uploadStarted.await(10,TimeUnit.SECONDS)) throw new IOException("Upload worker did not start.");
+            files.delete(call.getArgument(0));
+            return null;
+        }).when(storage).delete(any(StorageLocation.class));
+        var worker=new UnusedMediaCleanup(store,storage,mock(MediaCacheInvalidation.class));
+
+        try (var executor=Executors.newVirtualThreadPerTaskExecutor()) {
+            var deletion=executor.submit(() -> tx.executeWithoutResult(status -> worker.removeIfUnreferenced(asset.id())));
+            var upload=executor.submit(() -> {
+                if (!deleting.await(10,TimeUnit.SECONDS)) throw new IllegalStateException("Deletion worker did not start.");
+                uploadStarted.countDown();
+                return tx.execute(status -> media.upload("again.webp",red,1000,actor));
+            });
+            deletion.get(15,TimeUnit.SECONDS);
+            assertThat(upload.get(15,TimeUnit.SECONDS).id()).isEqualTo(asset.id());
+        }
+        assertThat(store.deletions(asset.id())).isEmpty();
+        assertThat(store.find(asset.id())).isPresent();
+        assertThat(Files.readAllBytes(DIRECTORY.resolve(asset.id()+".webp"))).isEqualTo(red);
+    }
+
+    @Test void failedInvalidationRetriesTheSameRequestWithoutDeletingTheS3ObjectAgain() throws Exception {
+        var id=hash(red);
+        var location=new StorageLocation("S3","test-media-bucket","images/"+id+".webp");
+        tx.executeWithoutResult(status -> store.queueDeletion(new MediaStore.Deletion(id,location),red.length,Clock.systemUTC().instant().minusSeconds(1)));
+        var token=store.deletions(id).getFirst().token();
+        var storage=mock(BinaryStorage.class);
+        var client=mock(CloudFrontClient.class);
+        @SuppressWarnings("unchecked") var provider=(ObjectProvider<CloudFrontClient>)mock(ObjectProvider.class);
+        when(provider.getIfAvailable()).thenReturn(client);
+        var requests=new ArrayList<CreateInvalidationRequest>();
+        doAnswer(call -> {
+            Consumer<CreateInvalidationRequest.Builder> build=call.getArgument(0);
+            var builder=CreateInvalidationRequest.builder();
+            build.accept(builder);
+            requests.add(builder.build());
+            if (requests.size()==1) throw CloudFrontException.builder().statusCode(503).build();
+            return null;
+        }).when(client).createInvalidation(org.mockito.ArgumentMatchers.<Consumer<CreateInvalidationRequest.Builder>>any());
+        var worker=new UnusedMediaCleanup(store,storage,new MediaCacheInvalidation(provider,"E1234"));
+
+        tx.executeWithoutResult(status -> worker.removeIfUnreferenced(id));
+        assertThat(store.deletions(id)).singleElement().satisfies(pending -> {
+            assertThat(pending.attempts()).isEqualTo(1);
+            assertThat(pending.objectDeleted()).isTrue();
+        });
+        jdbc.update("UPDATE media_pending_deletion SET next_attempt_at=CURRENT_TIMESTAMP WHERE asset_id=?",id);
+        tx.executeWithoutResult(status -> worker.removeIfUnreferenced(id));
+
+        assertThat(store.deletions(id)).isEmpty();
+        verify(storage,times(1)).delete(location);
+        assertThat(requests).hasSize(2).allSatisfy(request -> {
+            assertThat(request.distributionId()).isEqualTo("E1234");
+            assertThat(request.invalidationBatch().callerReference()).isEqualTo("image-delete-"+token);
+            assertThat(request.invalidationBatch().paths().items()).containsExactly("/images/"+id+".webp*");
+        });
     }
 }

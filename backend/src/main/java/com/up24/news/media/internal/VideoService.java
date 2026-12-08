@@ -4,6 +4,8 @@ import com.up24.news.article.ArticleMediaUsage;
 import com.up24.news.jobs.BackgroundJobs;
 import com.up24.news.jobs.PermanentJobFailure;
 import com.up24.news.media.MediaVideos;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -17,6 +19,7 @@ import java.util.*;
 
 @Service
 class VideoService implements MediaVideos {
+    private static final Logger log=LoggerFactory.getLogger(VideoService.class);
     static final String PROCESS="media.video-encode.v1",DELETE="media.video-delete.v1";
     private final VideoStore store;
     private final VideoSettings settings;
@@ -26,12 +29,13 @@ class VideoService implements MediaVideos {
     private final S3VideoObjects cloud;
     private final BackgroundJobs jobs;
     private final ArticleMediaUsage usage;
+    private final MediaCacheInvalidation cache;
     private final Clock clock;
     private final TransactionTemplate tx;
     VideoService(VideoStore store,VideoSettings settings,VideoProcessor processor,BinaryStorage images,LocalVideoObjects local,S3VideoObjects cloud,
-            BackgroundJobs jobs,ArticleMediaUsage usage,Clock clock,PlatformTransactionManager transactions) {
+            BackgroundJobs jobs,ArticleMediaUsage usage,MediaCacheInvalidation cache,Clock clock,PlatformTransactionManager transactions) {
         this.store=store;this.settings=settings;this.processor=processor;this.images=images;this.local=local;this.cloud=cloud;
-        this.jobs=jobs;this.usage=usage;this.clock=clock;tx=new TransactionTemplate(transactions);
+        this.jobs=jobs;this.usage=usage;this.cache=cache;this.clock=clock;tx=new TransactionTemplate(transactions);
     }
     private VideoObjects objects(String backend) { return backend.equals("S3")?cloud:local; }
     private VideoStore.Stored owned(UUID id,UUID actor,boolean privileged,boolean lock) {
@@ -40,7 +44,7 @@ class VideoService implements MediaVideos {
         return value;
     }
     private void tools() { if(!processor.available()) throw new MediaProblem(MediaProblem.Reason.STORAGE,"Video processing is unavailable. Configure ffmpeg and ffprobe on the backend before uploading."); }
-    @Transactional @Override public Ticket ticket(String name,long bytes,UUID actor) {
+    @Transactional @Override public Ticket ticket(String name,long bytes,UUID actor,boolean keepInLibrary) {
         tools();
         if(name==null || name.length()>255 || !name.toLowerCase(Locale.ROOT).matches(".+\\.(mp4|mov)$") || bytes<12 || bytes>settings.maxUploadBytes)
             throw new MediaProblem(MediaProblem.Reason.INVALID,"Choose one MP4 or MOV video within the configured upload limit.");
@@ -51,7 +55,7 @@ class VideoService implements MediaVideos {
         UUID id=UUID.randomUUID();var storage=objects(images.backend());var source=storage.source(id);
         var expiry=clock.instant().plusSeconds(900);
         String safeName=name.replaceAll("[\\p{Cntrl}\\\\/]","_");
-        store.insert(id,safeName,bytes,reserve,actor,source,source.backend().equals("S3")?expiry:clock.instant().plusSeconds(7200));
+        store.insert(id,safeName,bytes,reserve,actor,source,source.backend().equals("S3")?expiry:clock.instant().plusSeconds(7200),keepInLibrary);
         var signed=storage.signedUpload(source,bytes);
         return new Ticket(store.find(id).orElseThrow().view(),source.backend().equals("S3"),signed.url(),signed.headers(),expiry);
     }
@@ -94,13 +98,36 @@ class VideoService implements MediaVideos {
             if(video.uploadLeaseUntil()!=null && clock.instant().isBefore(video.uploadLeaseUntil())) throw new MediaProblem(MediaProblem.Reason.IN_USE,"Wait for the active upload to stop before removing its reservation.");
             if(video.source().backend().equals("S3") && clock.instant().isBefore(video.expiresAt())) throw new MediaProblem(MediaProblem.Reason.IN_USE,"This signed upload reservation is still valid. Remove the unused video after its 15-minute upload window expires.");
             if(usage.inUse(video.view().url())) throw new MediaProblem(MediaProblem.Reason.IN_USE,"This video is used by an article, a retained revision, or a pending review.");
-            if(video.view().state().equals("DELETING") && video.jobId()!=null) {
-                try { if(!jobs.status(video.jobId()).state().equals("FAILED")) return; }
-                catch(IllegalArgumentException ignored) { }
-            }
-            UUID job=jobs.submit(DELETE,BackgroundJobs.Lane.MEDIA,"video-delete:"+id+":"+video.view().version(),Map.of("videoId",id),clock.instant().plusSeconds(172800));
-            store.deleting(id,job);
+            queueDeletion(video);
         });
+    }
+    @Transactional
+    public void queueOrphan(UUID id,boolean fromPurge) {
+        var video=store.lock(id).orElse(null);
+        if (video==null) return;
+        if (fromPurge) store.markOrphan(id);
+        if (!store.orphanDue(id)) return;
+        if (video.view().state().equals("DELETING")) {
+            queueDeletion(video);
+        } else if (video.view().state().equals("READY")) {
+            if ((video.source().backend().equals("S3") && clock.instant().isBefore(video.expiresAt()))
+                    || (video.uploadLeaseUntil()!=null && clock.instant().isBefore(video.uploadLeaseUntil()))) return;
+            if (!usage.inUse(video.view().url())) queueDeletion(video);
+        } else return;
+        store.deferOrphan(id);
+    }
+    private void queueDeletion(VideoStore.Stored video) {
+        if (video.view().state().equals("DELETING") && video.jobId()!=null) {
+            try { if (!jobs.status(video.jobId()).state().equals("FAILED")) return; }
+            catch (IllegalArgumentException ignored) { }
+        }
+        var id=video.view().id();
+        UUID job=jobs.submit(DELETE,BackgroundJobs.Lane.MEDIA,"video-delete:"+id+":"+video.view().version(),Map.of("videoId",id),clock.instant().plusSeconds(172800));
+        store.deleting(id,job);
+    }
+    @Transactional @Override
+    public void keepInLibrary(UUID id) {
+        if (!store.keepInLibrary(id)) throw new MediaProblem(MediaProblem.Reason.MISSING,"Ready video not found.");
     }
     void cancel(UUID id,UUID actor,boolean administrator) {
         tx.executeWithoutResult(status->{
@@ -138,11 +165,24 @@ class VideoService implements MediaVideos {
     }
     void deleteObjects(UUID id) throws Exception {
         var video=store.find(id).orElse(null);if(video==null || !video.view().state().equals("DELETING")) return;
+        String stage="private original";
         try {
-            var storage=objects(video.source().backend());
-            storage.delete(video.source());if(video.output()!=null) storage.delete(video.output());
+            objects(video.source().backend()).delete(video.source());
+            if (video.output()!=null) {
+                stage="published object";
+                objects(video.output().backend()).delete(video.output());
+                stage="CloudFront invalidation";
+                cache.invalidate(video.output(),"video-delete-"+id);
+            }
+            stage="catalogue";
             tx.executeWithoutResult(status->{var current=store.lock(id);if(current.filter(v->v.view().state().equals("DELETING")).isPresent())store.delete(id);});
-        } catch(Exception exception) { store.deletionFailed(id);throw exception; }
+            log.info("Removed unused video asset={} backend={} hadPublishedObject={}",id,video.source().backend(),video.output()!=null);
+        } catch(Exception exception) {
+            store.deletionFailed(id);
+            log.warn("Video removal remains pending asset={} backend={} stage={} reason={}",
+                    id,video.source().backend(),stage,UnusedMediaCleanup.failureReason(exception));
+            throw exception;
+        }
     }
     BinaryStorage.Delivery delivery(UUID id) {
         var video=store.find(id).filter(value->value.view().state().equals("READY")).orElseThrow(()->new MediaProblem(MediaProblem.Reason.MISSING,"Video not found."));

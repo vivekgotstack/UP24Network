@@ -11,12 +11,15 @@ import java.util.Optional;
 public interface Publication {
     record Settings(String tagline, boolean announcementEnabled, String announcement, String footerDescription,
                     boolean showRashifal, boolean showVideo, boolean showCricketScores, boolean showAirQuality,
+                    List<String> homepageAirQualityCities,
                     String grievanceOfficerName, String grievanceEmail, long version, Instant updatedAt) {}
     record SettingsInput(@NotBlank @Size(max=160) String tagline, @NotNull Boolean announcementEnabled,
                          @NotNull @Size(max=400) String announcement, @NotNull @Size(max=600) String footerDescription,
                          @NotNull Boolean showRashifal, @NotNull Boolean showVideo,
                          @JsonInclude(JsonInclude.Include.NON_NULL) Boolean showCricketScores,
                          @JsonInclude(JsonInclude.Include.NON_NULL) Boolean showAirQuality,
+                         @JsonInclude(JsonInclude.Include.NON_NULL) @Size(max=2)
+                         List<@NotBlank @Size(max=64) @Pattern(regexp="[a-z]+(?:-[a-z]+)*") String> homepageAirQualityCities,
                          @JsonInclude(JsonInclude.Include.NON_NULL) @Size(max=120) String grievanceOfficerName,
                          @JsonInclude(JsonInclude.Include.NON_NULL) @Email @Size(max=254) String grievanceEmail,
                          @NotNull @PositiveOrZero Long version) {}

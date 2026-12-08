@@ -16,13 +16,18 @@ class JdbcMediaStore implements MediaStore {
             "/media/"+row.getString("id")+".webp",row.getString("original_name"),row.getInt("bytes"),row.getInt("original_bytes"),
             row.getInt("width"),row.getInt("height"),row.getTimestamp("created_at").toInstant(),
             row.getString("storage_backend"),row.getBoolean("archive_eligible"),row.getLong("version"),
-            row.getString("storage_backend").equals("S3") && row.getLong("retention_applied_version")!=row.getLong("version"));
+            row.getString("storage_backend").equals("S3") && row.getLong("retention_applied_version")!=row.getLong("version"),
+            row.getBoolean("keep_in_library"));
     private static final RowMapper<Deletion> DELETION=(row,index) -> new Deletion(row.getString("asset_id"),
-            new StorageLocation(row.getString("storage_backend"),row.getString("storage_bucket"),row.getString("object_key")));
+            new StorageLocation(row.getString("storage_backend"),row.getString("storage_bucket"),row.getString("object_key")),
+            row.getObject("deletion_token",UUID.class),row.getBoolean("object_deleted"),row.getInt("attempts"));
     private final JdbcTemplate jdbc;
     JdbcMediaStore(JdbcTemplate jdbc) { this.jdbc=jdbc; }
     @Override public Optional<MediaLibrary.Asset> find(String id) {
         return jdbc.query("SELECT * FROM media_asset WHERE id=?",ASSET,id).stream().findFirst();
+    }
+    @Override public Optional<MediaLibrary.Asset> lock(String id) {
+        return jdbc.query("SELECT * FROM media_asset WHERE id=? FOR UPDATE",ASSET,id).stream().findFirst();
     }
     @Override public MediaLibrary.Page list(int page,int size) {
         long total=jdbc.queryForObject("SELECT count(*) FROM media_asset",Long.class);
@@ -41,17 +46,51 @@ class JdbcMediaStore implements MediaStore {
         return jdbc.query("SELECT storage_backend,storage_bucket,object_key FROM media_asset WHERE id=?",
                 (row,index) -> new StorageLocation(row.getString(1),row.getString(2),row.getString(3)),id).stream().findFirst();
     }
-    @Override public Reservation reserve(MediaLibrary.Asset asset,UUID actor,long quotaBytes,StorageLocation location) {
+    @Override public Reservation reserve(MediaLibrary.Asset asset,UUID actor,long quotaBytes,StorageLocation location,boolean keepInLibrary) {
         lockQuota();
         var existing=find(asset.id());
-        if(existing.isPresent()) return new Reservation(existing.get(),false);
+        if(existing.isPresent()) {
+            jdbc.update("""
+                    UPDATE media_asset SET keep_in_library=keep_in_library OR ?,reused_at=CURRENT_TIMESTAMP,
+                        orphan_cleanup_after=CASE WHEN keep_in_library OR ? OR orphan_cleanup_after IS NULL THEN NULL
+                            ELSE CURRENT_TIMESTAMP+INTERVAL '1 hour' END WHERE id=?
+                    """,keepInLibrary,keepInLibrary,asset.id());
+            return new Reservation(existing.get(),false);
+        }
         completedDeletion(new Deletion(asset.id(),location));
         long storedBytes=usedBytes();
         if(asset.bytes()>quotaBytes || storedBytes>quotaBytes-asset.bytes())
             throw new MediaProblem(MediaProblem.Reason.QUOTA,"The media storage allowance is full. Remove unused photographs or increase the server storage allowance before uploading new images.");
-        jdbc.update("INSERT INTO media_asset(id,original_name,bytes,original_bytes,width,height,uploaded_by,storage_backend,storage_bucket,object_key) VALUES (?,?,?,?,?,?,?,?,?,?)",
-                asset.id(),asset.name(),asset.bytes(),asset.originalBytes(),asset.width(),asset.height(),actor,location.backend(),location.bucket(),location.key());
+        jdbc.update("""
+                INSERT INTO media_asset(id,original_name,bytes,original_bytes,width,height,uploaded_by,storage_backend,
+                                        storage_bucket,object_key,keep_in_library)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?)
+                """,asset.id(),asset.name(),asset.bytes(),asset.originalBytes(),asset.width(),asset.height(),actor,
+                location.backend(),location.bucket(),location.key(),keepInLibrary);
         return new Reservation(find(asset.id()).orElseThrow(),true);
+    }
+    @Override public void markOrphan(String id) {
+        jdbc.update("""
+                UPDATE media_asset SET orphan_cleanup_after=GREATEST(CURRENT_TIMESTAMP,reused_at+INTERVAL '1 hour')
+                WHERE id=? AND NOT keep_in_library
+                """,id);
+    }
+    @Override public boolean keepInLibrary(String id) {
+        return jdbc.update("UPDATE media_asset SET keep_in_library=TRUE,orphan_cleanup_after=NULL WHERE id=?",id)==1;
+    }
+    @Override public boolean orphanDue(String id) {
+        return !jdbc.query("SELECT id FROM media_asset WHERE id=? AND NOT keep_in_library AND orphan_cleanup_after<=CURRENT_TIMESTAMP",
+                (row,index) -> row.getString(1),id).isEmpty();
+    }
+    @Override public List<String> dueOrphans() {
+        return jdbc.query("SELECT id FROM media_asset WHERE NOT keep_in_library AND orphan_cleanup_after<=CURRENT_TIMESTAMP ORDER BY orphan_cleanup_after,id LIMIT 25",
+                (row,index) -> row.getString(1));
+    }
+    @Override public void deferOrphan(String id) {
+        jdbc.update("UPDATE media_asset SET orphan_cleanup_after=CURRENT_TIMESTAMP+INTERVAL '1 hour' WHERE id=?",id);
+    }
+    @Override public boolean copying(String id) {
+        return !jdbc.query("SELECT asset_id FROM media_copy_reservation WHERE asset_id=?",(row,index) -> row.getString(1),id).isEmpty();
     }
     @Override public void delete(String id) {
         jdbc.update("INSERT INTO media_pending_deletion(asset_id,storage_backend,storage_bucket,object_key,bytes) SELECT id,storage_backend,storage_bucket,object_key,bytes FROM media_asset WHERE id=? ON CONFLICT DO NOTHING",id);
@@ -62,6 +101,12 @@ class JdbcMediaStore implements MediaStore {
     }
     @Override public List<Deletion> dueDeletions() {
         return jdbc.query("SELECT * FROM media_pending_deletion WHERE next_attempt_at<=CURRENT_TIMESTAMP ORDER BY next_attempt_at LIMIT 10",DELETION);
+    }
+    @Override public List<Deletion> dueDeletions(String id) {
+        return jdbc.query("SELECT * FROM media_pending_deletion WHERE asset_id=? AND next_attempt_at<=CURRENT_TIMESTAMP",DELETION,id);
+    }
+    @Override public void objectDeleted(Deletion deletion) {
+        jdbc.update("UPDATE media_pending_deletion SET object_deleted=TRUE WHERE deletion_token=?",deletion.token());
     }
     @Override public void completedDeletion(Deletion deletion) {
         var location=deletion.location();

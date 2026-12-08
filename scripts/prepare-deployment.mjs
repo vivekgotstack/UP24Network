@@ -82,6 +82,7 @@ settings['up24.newsletter.confirmation-url']=newsletterReturn.href;
 const mediaKeys={
   UP24_MEDIA_STORAGE:'up24.media.storage',UP24_S3_BUCKET:'up24.media.s3.bucket',AWS_REGION:'up24.media.s3.region',
   UP24_S3_PREFIX:'up24.media.s3.prefix',UP24_MEDIA_CDN_URL:'up24.media.s3.cdn-url',
+  UP24_MEDIA_CLOUDFRONT_DISTRIBUTION_ID:'up24.media.cloudfront-distribution-id',
   UP24_S3_VIDEO_PREFIX:'up24.media.s3.video-prefix',UP24_S3_STAGING_PREFIX:'up24.media.s3.staging-prefix',
   UP24_VIDEO_QUOTA_BYTES:'up24.video.quota-bytes',UP24_VIDEO_MAX_UPLOAD_BYTES:'up24.video.max-upload-bytes',
   AWS_ACCESS_KEY_ID:'up24.media.s3.access-key-id',AWS_SECRET_ACCESS_KEY:'up24.media.s3.secret-access-key',AWS_SESSION_TOKEN:'up24.media.s3.session-token',

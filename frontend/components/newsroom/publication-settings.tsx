@@ -9,14 +9,18 @@ import { cms } from '@/lib/cms';
 import type { PublicationSettings } from '@/lib/publication-api';
 import styles from './publication-admin.module.css';
 
+type AirQualityLocation = { key: string; name: string };
+
 function SettingsForm({
   initial,
   onSaved,
   onReload,
+  airQualityLocations,
 }: {
   initial: PublicationSettings;
   onSaved: (settings: PublicationSettings) => void;
   onReload: () => Promise<unknown>;
+  airQualityLocations: AirQualityLocation[];
 }) {
   const [draft, setDraft] = useState(initial);
   const [busy, setBusy] = useState(false);
@@ -174,6 +178,35 @@ function SettingsForm({
               <small>Show station readings on the homepage. Manage refreshes in Automations.</small>
             </span>
           </label>
+          {airQualityLocations.length > 0 && (
+            <div className="cms-row-actions">
+              {[0, 1].map((index) => {
+                const selected = draft.homepageAirQualityCities ?? [];
+                return (
+                  <label key={index}>
+                    {index === 0 ? 'First air-quality city' : 'Second air-quality city'}
+                    <select
+                      value={selected[index] ?? ''}
+                      disabled={!draft.showAirQuality}
+                      onChange={(event) => {
+                        const value = event.target.value;
+                        const next = [selected[0] ?? '', selected[1] ?? ''];
+                        next[index] = value;
+                        set('homepageAirQualityCities', next.filter(Boolean));
+                      }}
+                    >
+                      <option value="">{index === 0 ? 'Automatic when both slots are empty' : 'No second city'}</option>
+                      {airQualityLocations.map((city) => (
+                        <option key={city.key} value={city.key} disabled={selected[1 - index] === city.key}>
+                          {city.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                );
+              })}
+            </div>
+          )}
           <label className={styles.toggle}>
             <input
               type="checkbox"
@@ -193,7 +226,7 @@ function SettingsForm({
             />
             <span>
               Video coverage
-              <small>Display the video section on the homepage and its main navigation link.</small>
+              <small>Show the homepage channel feed and the Videos navigation link.</small>
             </span>
           </label>
           <label className={styles.toggle}>
@@ -237,6 +270,11 @@ export function PublicationSettingsPanel() {
     'admin/publication/settings',
     session.data?.role === 'ADMIN',
   );
+  const airQuality = useNewsroomResource<AirQualityLocation[]>(
+    session.data,
+    'admin/automations/aqi/locations',
+    session.data?.role === 'ADMIN',
+  );
   const [revision, setRevision] = useState(0);
   async function reload() {
     const result = await settings.refetch();
@@ -262,6 +300,7 @@ export function PublicationSettingsPanel() {
             initial={settings.data}
             onSaved={settings.setData}
             onReload={reload}
+            airQualityLocations={airQuality.data ?? []}
           />
         )}
       </div>

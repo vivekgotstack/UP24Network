@@ -37,6 +37,9 @@ class PublicationService implements Publication {
         validate(input);
         if (input.announcementEnabled() && input.announcement().isBlank())
             throw new PublicationException(INVALID_INPUT,"Add announcement text before enabling the announcement.");
+        var cities = input.homepageAirQualityCities();
+        if (cities != null && cities.stream().distinct().count() != cities.size())
+            throw new PublicationException(INVALID_INPUT, "Choose different cities for the air-quality card.");
         if ((input.grievanceOfficerName() == null) != (input.grievanceEmail() == null) ||
                 StringUtils.hasText(input.grievanceOfficerName()) != StringUtils.hasText(input.grievanceEmail())) {
             throw new PublicationException(INVALID_INPUT, "Enter both the grievance officer's name and public email, or clear both.");

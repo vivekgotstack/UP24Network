@@ -48,7 +48,7 @@ final class S3BinaryStorage implements BinaryStorage {
     @Override public void delete(StorageLocation location) throws IOException {
         validate(location);
         try { client.deleteObject(DeleteObjectRequest.builder().bucket(location.bucket()).key(location.key()).build()); }
-        catch(RuntimeException exception) { throw new IOException("S3 removal could not be completed."); }
+        catch(RuntimeException exception) { throw new IOException("S3 removal could not be completed.",exception); }
     }
     void eligibility(StorageLocation location,boolean eligible) {
         validate(location);

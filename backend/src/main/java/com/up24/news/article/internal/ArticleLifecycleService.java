@@ -62,7 +62,9 @@ class ArticleLifecycleService implements ArticleLifecycle {
     @Transactional @Override public void purge(UUID id, long version, UUID actorId) {
         var current=locked(id,version);
         if (!current.status().equals("TRASH")) reject("Move the article to trash before permanently deleting it.");
+        var mediaUrls=store.mediaUrls(id);
         store.purge(current,actorId);
+        if (!mediaUrls.isEmpty()) events.publishEvent(new ArticlePurged(id,mediaUrls));
         changed(id,"PURGE",actorId,version);
     }
     @Override public List<Revision> revisions(UUID id) {

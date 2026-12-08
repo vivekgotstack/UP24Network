@@ -1,7 +1,6 @@
 'use client';
 
 import { Tabs } from 'radix-ui';
-import Link from 'next/link';
 import { motion, useReducedMotion } from 'framer-motion';
 import type { HoroscopeEdition } from '@/lib/horoscope';
 import { luckyColourSwatch, zodiacFor, zodiacSigns } from '@/lib/zodiac';
@@ -10,11 +9,9 @@ import { copy, type SiteLocale } from '@/lib/locale';
 
 export function RashifalReadings({
   edition,
-  compact = false,
   locale = 'hi',
 }: {
   edition: HoroscopeEdition;
-  compact?: boolean;
   locale?: SiteLocale;
 }) {
   const reducedMotion = useReducedMotion();
@@ -29,18 +26,16 @@ export function RashifalReadings({
 
   return (
     <section
-      className={`rashifal-section${compact ? ' rashifal-section-compact' : ''}`}
+      className="rashifal-section"
       id="rashifal"
       aria-labelledby="rashifal-title"
     >
       <div className="rashifal-heading">
         <div>
           <h2 id="rashifal-title">{copy(locale, 'आज का राशिफल', 'Today’s horoscope')}</h2>
-          {!compact && (
-            <p className="rashifal-intro">
-              {copy(locale, 'अपनी राशि चुनें।', 'Choose your zodiac sign.')}
-            </p>
-          )}
+          <p className="rashifal-intro">
+            {copy(locale, 'अपनी राशि चुनें।', 'Choose your zodiac sign.')}
+          </p>
         </div>
         <div className="rashifal-date">
           <time dateTime={edition.date}>{date}</time>
@@ -63,7 +58,7 @@ export function RashifalReadings({
               <span className="rashi-sign-name">
                 {copy(locale, sign.name, zodiacFor(sign.sign)?.englishName ?? sign.name)}
               </span>
-              {!compact && locale === 'hi' && (
+              {locale === 'hi' && (
                 <span className="rashi-sign-english" lang="en" aria-hidden="true">
                   {zodiacFor(sign.sign)?.englishName}
                 </span>
@@ -79,15 +74,13 @@ export function RashifalReadings({
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.25 }}
             >
-              {!compact && (
-                <figure className="rashi-portrait">
-                  <ZodiacArt sign={sign.sign} large />
-                  <figcaption>
-                    {locale === 'hi' && <span>{zodiacFor(sign.sign)?.motif}</span>}
-                    <span lang="en">{zodiacFor(sign.sign)?.englishName}</span>
-                  </figcaption>
-                </figure>
-              )}
+              <figure className="rashi-portrait">
+                <ZodiacArt sign={sign.sign} large />
+                <figcaption>
+                  {locale === 'hi' && <span>{zodiacFor(sign.sign)?.motif}</span>}
+                  <span lang="en">{zodiacFor(sign.sign)?.englishName}</span>
+                </figcaption>
+              </figure>
               <div className="rashi-copy">
                 <header>
                   <h3>
@@ -125,11 +118,6 @@ export function RashifalReadings({
           </Tabs.Content>
         ))}
       </Tabs.Root>
-      {compact && (
-        <Link className="rashi-full-edition" href="/section/rashifal">
-          {copy(locale, 'पूरा राशिफल', 'Full horoscope')}
-        </Link>
-      )}
       <p className="rashi-note">
         {copy(
           locale,

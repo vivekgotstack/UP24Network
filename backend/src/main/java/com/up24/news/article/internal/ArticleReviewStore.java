@@ -50,6 +50,7 @@ class ArticleReviewStore {
 
     Summary add(UUID articleId, ArticleDesk.Input input, Kind kind, Accounts.Account submitter,
                 String changeSummary, String verificationNotes, LocalDate reviewDay) {
+        JdbcArticleMediaUsage.lockForReview(jdbc,input.image(),input.videoUrl());
         return Objects.requireNonNull(jdbc.queryForObject("""
                 INSERT INTO article_review_request(id,article_id,article_version,kind,title,submitter_id,submitted_by,
                                                   proposed_input,change_summary,verification_notes,review_day)

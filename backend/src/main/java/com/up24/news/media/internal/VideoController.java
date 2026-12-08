@@ -19,7 +19,7 @@ import java.util.UUID;
 
 @RestController
 class VideoController {
-    record NewVideo(@NotBlank @Size(max=255) String name,@Min(12) @Max(262144000) long bytes) {}
+    record NewVideo(@NotBlank @Size(max=255) String name,@Min(12) @Max(262144000) long bytes,boolean keepInLibrary) {}
     record Version(@PositiveOrZero long version) {}
     private final MediaVideos videos;
     private final VideoService delivery;
@@ -29,7 +29,7 @@ class VideoController {
     @GetMapping("/api/admin/videos") @PreAuthorize("@access.hasAny('ADMIN','EDITOR','REPORTER')")
     MediaVideos.Page list(@RequestParam(defaultValue="1") int page,@RequestParam(defaultValue="12") int size) { return videos.list(access.current().id(),privileged(),page,size); }
     @PostMapping("/api/admin/videos/tickets") @PreAuthorize("@access.hasAny('ADMIN','EDITOR','REPORTER')")
-    MediaVideos.Ticket ticket(@Valid @RequestBody NewVideo input) { return videos.ticket(input.name(),input.bytes(),access.current().id()); }
+    MediaVideos.Ticket ticket(@Valid @RequestBody NewVideo input) { return videos.ticket(input.name(),input.bytes(),access.current().id(),input.keepInLibrary()); }
     @PutMapping(value="/api/admin/videos/{id}/source",consumes=MediaType.APPLICATION_OCTET_STREAM_VALUE)
     @PreAuthorize("@access.hasAny('ADMIN','EDITOR','REPORTER')") @ResponseStatus(HttpStatus.NO_CONTENT)
     void source(@PathVariable UUID id,HttpServletRequest request) throws IOException { delivery.receive(id,access.current().id(),privileged(),request.getInputStream(),request.getContentLengthLong()); }
@@ -41,6 +41,8 @@ class VideoController {
     MediaVideos.Video get(@PathVariable UUID id) { return videos.get(id,access.current().id(),privileged()); }
     @DeleteMapping("/api/admin/videos/{id}") @PreAuthorize("@access.hasAny('ADMIN','EDITOR','REPORTER')") @ResponseStatus(HttpStatus.NO_CONTENT)
     void remove(@PathVariable UUID id) { delivery.cancel(id,access.current().id(),access.current().role()==Accounts.Role.ADMIN); }
+    @PutMapping("/api/admin/videos/{id}/keep") @PreAuthorize("@access.hasAny('ADMIN')") @ResponseStatus(HttpStatus.NO_CONTENT)
+    void keep(@PathVariable UUID id) { videos.keepInLibrary(id); }
     @GetMapping("/media/videos/{id}.mp4") ResponseEntity<Resource> stream(@PathVariable UUID id,WebRequest request) throws IOException {
         var video=delivery.publicVideo(id);var source=delivery.delivery(id);
         if(source.redirect()!=null) return ResponseEntity.status(HttpStatus.TEMPORARY_REDIRECT).location(source.redirect())

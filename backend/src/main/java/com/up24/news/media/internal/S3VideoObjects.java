@@ -91,7 +91,7 @@ class S3VideoObjects implements VideoObjects,AutoCloseable {
     @Override public void delete(StorageLocation location) throws IOException {
         valid(location);
         try { client.deleteObject(DeleteObjectRequest.builder().bucket(location.bucket()).key(location.key()).build()); }
-        catch(RuntimeException exception) { throw new IOException("The S3 video object could not be removed."); }
+        catch(RuntimeException exception) { throw new IOException("The S3 video object could not be removed.",exception); }
     }
     @Override public void close() { if(signer!=null) signer.close();if(client!=null) client.close(); }
 }

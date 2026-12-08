@@ -10,6 +10,7 @@ import software.amazon.awssdk.auth.credentials.*;
 import software.amazon.awssdk.http.urlconnection.UrlConnectionHttpClient;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.retries.StandardRetryStrategy;
+import software.amazon.awssdk.services.cloudfront.CloudFrontClient;
 import software.amazon.awssdk.services.s3.S3Client;
 import java.time.Duration;
 
@@ -35,4 +36,11 @@ class S3Configuration {
                         .retryStrategy(StandardRetryStrategy.builder().maxAttempts(2).build())).build();
     }
     @Bean S3BinaryStorage s3BinaryStorage(S3Client client,S3Settings settings) { return new S3BinaryStorage(client,settings); }
+    @Bean(destroyMethod="close")
+    CloudFrontClient mediaCloudFrontClient(AwsCredentialsProvider mediaAwsCredentials) {
+        return CloudFrontClient.builder().region(Region.AWS_GLOBAL).credentialsProvider(mediaAwsCredentials)
+                .httpClientBuilder(UrlConnectionHttpClient.builder().connectionTimeout(Duration.ofSeconds(3)).socketTimeout(Duration.ofSeconds(5)))
+                .overrideConfiguration(config -> config.apiCallTimeout(Duration.ofSeconds(12)).apiCallAttemptTimeout(Duration.ofSeconds(6))
+                        .retryStrategy(StandardRetryStrategy.builder().maxAttempts(2).build())).build();
+    }
 }

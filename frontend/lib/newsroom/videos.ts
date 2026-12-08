@@ -1,11 +1,11 @@
 import { cms, csrfHeaders } from '@/lib/cms';
 
-export type NewsVideo = { id: string; name: string; state: 'UPLOADING' | 'QUEUED' | 'PROCESSING' | 'READY' | 'FAILED' | 'DELETING'; originalBytes: number; storedBytes: number; width: number; height: number; durationSeconds: number; url: string; error: string | null; version: number; createdAt: string };
+export type NewsVideo = { id: string; name: string; state: 'UPLOADING' | 'QUEUED' | 'PROCESSING' | 'READY' | 'FAILED' | 'DELETING'; originalBytes: number; storedBytes: number; width: number; height: number; durationSeconds: number; url: string; error: string | null; version: number; createdAt: string; keepInLibrary: boolean };
 export type VideoPage = { items: NewsVideo[]; total: number; page: number; size: number; pages: number; reservedBytes: number; quotaBytes: number; processingAvailable: boolean; maxUploadBytes: number };
 type Ticket = { video: NewsVideo; direct: boolean; uploadUrl: string; headers: Record<string, string>; expiresAt: string };
 
-export async function uploadVideo(file: File, progress: (value: number) => void, signal?: AbortSignal, reserved?: (video: NewsVideo) => void): Promise<NewsVideo> {
-  const ticket = await cms<Ticket>('admin/videos/tickets', 'POST', { name: file.name, bytes: file.size });
+export async function uploadVideo(file: File, progress: (value: number) => void, keepInLibrary: boolean, signal?: AbortSignal, reserved?: (video: NewsVideo) => void): Promise<NewsVideo> {
+  const ticket = await cms<Ticket>('admin/videos/tickets', 'POST', { name: file.name, bytes: file.size, keepInLibrary });
   reserved?.(ticket.video);
   const headers = ticket.direct ? new Headers(ticket.headers) : await csrfHeaders();
   if (!ticket.direct) headers.set('content-type', 'application/octet-stream');

@@ -8,6 +8,13 @@
 **/.local
 **/.worknotes
 **/AGENTS.md
+**/AGENTS.local.md
+**/CLAUDE.md
+**/GEMINI.md
+**/README.agents.md
+**/README.bots.md
+**/README.codex.md
+**/$archive
 **/.agents
 **/.codex
 **/.vscode

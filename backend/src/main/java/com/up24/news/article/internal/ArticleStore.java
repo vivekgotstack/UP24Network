@@ -22,6 +22,8 @@ import java.util.*;
 @Service
 class ArticleStore implements ArticleDesk {
     static final String WRITTEN_REPORTS = "category NOT IN ('Videos', 'Trending Reels')";
+    // Retain old channel URLs while keeping untouched imports out of editorial listings.
+    static final String EDITORIAL_LISTINGS = "(manual_override OR upstream_key IS NULL OR upstream_key NOT LIKE 'youtube:%')";
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
     private final ApplicationEventPublisher events;
@@ -44,13 +46,15 @@ class ArticleStore implements ArticleDesk {
         return ArticleCacheInvalidation.canReadCache() ? sharedFeed.read(this::loadFeed) : loadFeed();
     }
     private List<ArticleView> loadFeed() {
-        return jdbc.query("SELECT "+SUMMARY_COLUMNS+" FROM article_record WHERE status='PUBLISHED' AND published_at<=CURRENT_TIMESTAMP ORDER BY published_at DESC LIMIT 100",(row,index)->ArticleRows.summary(row))
+        return jdbc.query("SELECT "+SUMMARY_COLUMNS+" FROM article_record WHERE status='PUBLISHED' AND published_at<=CURRENT_TIMESTAMP AND "
+                        + EDITORIAL_LISTINGS + " ORDER BY published_at DESC LIMIT 100",(row,index)->ArticleRows.summary(row))
                 .stream().map(Managed::article).toList();
     }
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     @Cacheable(cacheNames="article-discovery",condition="#query.leadSection() == null && @articleCacheInvalidation.readable()")
     @Override public ArticlePage browse(ArticleQuery query) {
-        var sql = new StringBuilder(" FROM article_record WHERE status='PUBLISHED' AND published_at<=CURRENT_TIMESTAMP");
+        var sql = new StringBuilder(" FROM article_record WHERE status='PUBLISHED' AND published_at<=CURRENT_TIMESTAMP AND ")
+                .append(EDITORIAL_LISTINGS);
         Map<String, Object> parameters = new HashMap<>();
         if (!query.region().isEmpty()) {
             sql.append(query.region().equals("uttar-pradesh")

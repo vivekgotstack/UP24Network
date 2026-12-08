@@ -70,6 +70,7 @@ export async function POST(request: NextRequest) {
       file.name.replace(/\.[^.]+$/, '') + '.webp',
     );
     outgoing.set('originalBytes', String(file.size));
+    outgoing.set('keepInLibrary', String(form.get('keepInLibrary') === 'true'));
     imageProcessed = true;
     const response = await fetch(`${backend}/api/admin/media`, {
       method: 'POST',

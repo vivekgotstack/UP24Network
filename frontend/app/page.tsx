@@ -18,6 +18,7 @@ import { getReaderLocale } from '@/lib/reader-locale';
 import { brand } from '@/lib/brand';
 import { getPublicationChannels } from '@/lib/publication-channels';
 import { WhatsAppFollowLink } from '@/components/publication-channel-link';
+import { OfficialYouTubeFeed } from '@/components/official-youtube-feed';
 
 export const dynamic = 'force-dynamic';
 const origin = process.env.SITE_URL ?? 'http://127.0.0.1:3000';
@@ -49,18 +50,16 @@ export default async function Home({
   if (typeof filters.category === 'string' && newsSections.some((s) => s.name === filters.category))
     redirect(sectionHref(filters.category));
   if (filters.view === 'latest') redirect('/latest');
-  const publicationSettings = getPublicationSettings();
-  const [written, settings, locale, requestHeaders, videos] = await Promise.all([
+  const [written, settings, locale, requestHeaders] = await Promise.all([
     getArticlePage({ writtenOnly: true, leadSection: homeLeadScope, size: 48 }),
-    publicationSettings,
+    getPublicationSettings(),
     getReaderLocale(),
     headers(),
-    publicationSettings.then(async ({ showVideo }) => showVideo ? (await getArticlePage({ categories: ['Videos'], videoOnly: true, size: 3 })).items : []),
   ]);
   const [lead, ...remaining] = written.items;
   const recent = remaining.slice(0, 5);
   const deskReports = remaining.slice(5);
-  const placed = new Set([...videos, ...recent, ...(lead ? [lead] : [])].map(({ slug }) => slug));
+  const placed = new Set([...recent, ...(lead ? [lead] : [])].map(({ slug }) => slug));
   const now = new Date();
   const date = new Intl.DateTimeFormat(locale === 'hi' ? 'hi-IN' : 'en-IN', {
     dateStyle: 'full',
@@ -119,7 +118,7 @@ export default async function Home({
               </section>
             )}
             {settings.showAirQuality !== false && (
-              <Suspense fallback={null}><AirQualityStrip /></Suspense>
+              <Suspense fallback={null}><AirQualityStrip preferredCities={settings.homepageAirQualityCities ?? []} /></Suspense>
             )}
           </div>
         </div>
@@ -150,16 +149,15 @@ export default async function Home({
                 </div>
               </section>
             ))}
-            {videos.length > 0 && (
-              <section className="more-stories edition-videos" aria-labelledby="edition-videos">
-                <div className="section-heading">
-                  <h2 id="edition-videos">{copy(locale, 'वीडियो रिपोर्ट', 'Video reports')}</h2>
-                  <Link href="/watch">{copy(locale, 'सभी वीडियो', 'All videos')} <span aria-hidden="true">→</span></Link>
-                </div>
-                <div className="story-grid">
-                  {videos.map((article) => <StoryCard key={article.slug} article={article} headingLevel={3} />)}
-                </div>
-              </section>
+            {settings.showVideo && (
+              <Suspense fallback={null}>
+                <OfficialYouTubeFeed
+                  locale={locale}
+                  publishedVideoIds={written.items.flatMap(({ slug, youtubeId }) =>
+                    placed.has(slug) && youtubeId ? [youtubeId] : [],
+                  )}
+                />
+              </Suspense>
             )}
             <Suspense fallback={null}><TrendingReels /></Suspense>
           </div>

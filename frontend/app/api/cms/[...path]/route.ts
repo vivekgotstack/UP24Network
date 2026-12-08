@@ -61,6 +61,7 @@ const endpoints: [RegExp, string[]][] = [
   [/^admin\/media\/storage\/sync$/, ['POST']],
   [/^admin\/media\/storage\/migration$/, ['GET', 'POST']],
   [/^admin\/media\/[a-f0-9]{64}\/retention$/, ['PATCH']],
+  [/^admin\/media\/[a-f0-9]{64}\/keep$/, ['PUT']],
   [/^admin\/media\/[a-f0-9]{64}$/, ['DELETE']],
   [/^admin\/assist\/video$/, ['POST']],
   [/^admin\/operations\/jobs$/, ['GET']],
@@ -69,7 +70,10 @@ const endpoints: [RegExp, string[]][] = [
   [/^admin\/videos\/tickets$/, ['POST']],
   [new RegExp(`^admin/videos/${UUID}$`, 'i'), ['GET', 'DELETE']],
   [new RegExp(`^admin/videos/${UUID}/(complete|retry)$`, 'i'), ['POST']],
+  [new RegExp(`^admin/videos/${UUID}/keep$`, 'i'), ['PUT']],
   [/^admin\/automations$/, ['GET']],
+  [/^admin\/automations\/youtube\/feed$/, ['GET', 'PUT']],
+  [/^admin\/automations\/aqi\/locations$/, ['GET']],
   [/^admin\/automations\/(youtube|rashifal|aqi|review-notices)$/, ['PATCH']],
   [/^admin\/automations\/(youtube|rashifal|aqi|review-notices)\/run$/, ['POST']],
 ];

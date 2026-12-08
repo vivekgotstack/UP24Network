@@ -7,7 +7,7 @@ import { uploadVideo, type NewsVideo, type VideoPage } from '@/lib/newsroom/vide
 import styles from './video-library.module.css';
 import { Button } from '@/components/ui/button';
 
-export function VideoUpload({ onReady, onQueued, disabled = false }: { onReady?: (video: NewsVideo) => void; onQueued?: () => void; disabled?: boolean }) {
+export function VideoUpload({ onReady, onQueued, disabled = false, keepInLibrary = false }: { onReady?: (video: NewsVideo) => void; onQueued?: () => void; disabled?: boolean; keepInLibrary?: boolean }) {
   const session = useSession();
   const availability = useNewsroomResource<VideoPage>(session.data, 'admin/videos?page=1&size=1', !!session.data?.newsroomAccess);
   const [video, setVideo] = useState<NewsVideo | null>(null), [progress, setProgress] = useState<number | null>(null), [error, setError] = useState('');
@@ -34,7 +34,7 @@ export function VideoUpload({ onReady, onQueued, disabled = false }: { onReady?:
         setError(''); setVideo(null); setProgress(0); abort.current = new AbortController();
         try {
           if (file.size > (availability.data?.maxUploadBytes ?? 250 * 1024 * 1024)) throw new Error('Choose a video within the displayed upload limit.');
-          const next = await uploadVideo(file, setProgress, abort.current.signal, setVideo); setVideo(next); callbacks.current.onQueued?.();
+          const next = await uploadVideo(file, setProgress, keepInLibrary, abort.current.signal, setVideo); setVideo(next); callbacks.current.onQueued?.();
           if (next.state === 'READY') callbacks.current.onReady?.(next);
         } catch (reason) { setError(reason instanceof Error ? reason.message : 'Video upload failed.'); }
         finally { setProgress(null); input.value = ''; abort.current = null; }

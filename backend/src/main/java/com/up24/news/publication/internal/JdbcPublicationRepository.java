@@ -38,6 +38,7 @@ class JdbcPublicationRepository implements PublicationRepository {
                 return new Settings(input.tagline(),input.announcementEnabled(),input.announcement(),input.footerDescription(),
                         input.showRashifal(),input.showVideo(),!Boolean.FALSE.equals(input.showCricketScores()),
                         !Boolean.FALSE.equals(input.showAirQuality()),
+                        input.homepageAirQualityCities() == null ? List.of() : input.homepageAirQualityCities(),
                         input.grievanceOfficerName(),input.grievanceEmail(),
                         row.getLong("version"),row.getTimestamp("updated_at").toInstant());
             } catch (JsonProcessingException exception) { throw new SQLException("Invalid stored publication settings",exception); }

@@ -245,11 +245,11 @@ export function AdminConsole({
               {youtubeJob && (
                 <section className="cms-card cms-youtube-control" aria-labelledby="youtube-control-title">
                   <div>
-                    <h3 id="youtube-control-title">YouTube auto-import</h3>
-                    <p className="cms-muted">Automatically publish new uploads from the official channel.</p>
+                    <h3 id="youtube-control-title">YouTube channel feed</h3>
+                    <p className="cms-muted">Refresh recent YouTube uploads for the homepage.</p>
                   </div>
                   <AutomationSwitch job={youtubeJob} busy={blocked} onSettings={saveAutomation} />
-                  <Link className="text-link" href="/admin/automations#youtube">Import settings</Link>
+                  <Link className="text-link" href="/admin/automations#youtube">Feed settings</Link>
                 </section>
               )}
               <div className="cms-stats">

@@ -17,6 +17,7 @@ export type PublicationSettings = {
   showVideo: boolean;
   showCricketScores: boolean;
   showAirQuality: boolean;
+  homepageAirQualityCities: string[];
   grievanceOfficerName?: string | null;
   grievanceEmail?: string | null;
   version: number;
@@ -36,6 +37,7 @@ const defaults: PublicationSettings = {
   showVideo: true,
   showCricketScores: true,
   showAirQuality: true,
+  homepageAirQualityCities: [],
   version: 0,
   updatedAt: '',
 };

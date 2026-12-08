@@ -18,7 +18,8 @@ class JdbcArticleArchive implements ArticleArchive {
     JdbcArticleArchive(JdbcTemplate jdbc,Clock clock) { this.jdbc=jdbc;this.clock=clock; }
     @Cacheable(cacheNames="article-discovery",key="'archive-years'",condition="@articleCacheInvalidation.readable()")
     @Override public List<Year> years() {
-        return jdbc.query("SELECT EXTRACT(YEAR FROM published_at AT TIME ZONE 'Asia/Kolkata')::integer AS year,count(*) AS articles FROM article_record WHERE status='PUBLISHED' AND published_at<=CURRENT_TIMESTAMP GROUP BY year ORDER BY year DESC",
+        return jdbc.query("SELECT EXTRACT(YEAR FROM published_at AT TIME ZONE 'Asia/Kolkata')::integer AS year,count(*) AS articles FROM article_record WHERE status='PUBLISHED' AND published_at<=CURRENT_TIMESTAMP AND "
+                        + ArticleStore.EDITORIAL_LISTINGS + " GROUP BY year ORDER BY year DESC",
                 (row,index)->new Year(row.getInt("year"),row.getLong("articles")));
     }
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
@@ -29,7 +30,8 @@ class JdbcArticleArchive implements ArticleArchive {
             throw new IllegalArgumentException("Choose a valid year, month and bounded page size.");
         var start=LocalDate.of(year,month,1).atStartOfDay(ZONE);
         var from=Timestamp.from(start.toInstant());var until=Timestamp.from(start.plusMonths(1).toInstant());
-        var where=" FROM article_record WHERE status='PUBLISHED' AND published_at>=? AND published_at<? AND published_at<=CURRENT_TIMESTAMP";
+        var where=" FROM article_record WHERE status='PUBLISHED' AND published_at>=? AND published_at<? AND published_at<=CURRENT_TIMESTAMP AND "
+                + ArticleStore.EDITORIAL_LISTINGS;
         long total=jdbc.queryForObject("SELECT count(*)"+where,Long.class,from,until);
         int pages=ArticlePage.pages(total,size),current=Math.min(page,pages);
         var items=jdbc.query("SELECT "+ArticleStore.SUMMARY_COLUMNS+where+" ORDER BY published_at DESC,id DESC LIMIT ? OFFSET ?",

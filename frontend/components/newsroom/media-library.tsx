@@ -41,6 +41,7 @@ export function MediaLibrary() {
           {((result.data?.storedBytes ?? 0) / 1048576).toFixed(1)} MB stored
         </p>
         <MediaUpload
+          keepInLibrary
           onUploaded={() => {
             setPage(1);
             void refresh();
@@ -88,6 +89,7 @@ export function MediaLibrary() {
                 {asset.width} × {asset.height} · {(asset.bytes / 1024).toFixed(0)} KB
               </p>
               <p className="field-help">{asset.storageBackend === 'S3' ? 'Amazon S3' : 'Local storage'} · {asset.archiveEligible ? 'Eligible for GIR' : 'Excluded from GIR'}{asset.retentionSyncPending ? ' · Sync pending' : ''}</p>
+              {asset.keepInLibrary && <p className="field-help">Kept for reuse</p>}
               <div className="cms-row-actions">
                 <Button
                   variant="outline"
@@ -105,6 +107,12 @@ export function MediaLibrary() {
                 <Button variant="destructive" onClick={() => setSelected(asset)}>
                   Delete unused image
                 </Button>
+                {!asset.keepInLibrary && <Button variant="outline" onClick={async () => {
+                  try {
+                    await cms(`admin/media/${asset.id}/keep`, 'PUT');
+                    setError(''); await refresh();
+                  } catch (reason) { setError(reason instanceof Error ? reason.message : 'The image could not be kept.'); }
+                }}>Keep in library</Button>}
                 <Button variant="outline" onClick={async () => {
                   try {
                     await cms(`admin/media/${asset.id}/retention`, 'PATCH', { eligible: !asset.archiveEligible, version: asset.version });
@@ -141,7 +149,7 @@ export function MediaLibrary() {
             if (!open) setSelected(null);
           }}
           title="Delete unused photograph?"
-          description="Images used by an article or retained revision are protected. An unused image will be permanently removed."
+          description="Images used by an article, retained revision, or pending review are protected. An unused image will be permanently removed."
           confirmLabel="Delete photograph"
           destructive
           onConfirm={async () => {

@@ -55,6 +55,19 @@ class JdbcArticleLifecycleStore implements ArticleLifecycleStore {
         if (article.upstreamKey()!=null) jdbc.update("INSERT INTO article_suppressed_source(upstream_key,actor_id) VALUES (?,?) ON CONFLICT DO NOTHING",article.upstreamKey(),actorId);
         jdbc.update("DELETE FROM article_record WHERE id=?",article.id());
     }
+    @Override public List<String> mediaUrls(UUID id) {
+        return jdbc.query("""
+                SELECT DISTINCT url FROM (
+                    SELECT image,video_url FROM article_record WHERE id=?
+                    UNION ALL
+                    SELECT snapshot->>'image',snapshot->>'video_url' FROM article_revision WHERE article_id=?
+                    UNION ALL
+                    SELECT btrim(proposed_input->>'image'),btrim(proposed_input->>'videoUrl')
+                    FROM article_review_request WHERE article_id=? AND state='PENDING'
+                ) references_at_purge, LATERAL (VALUES (image),(video_url)) AS media(url)
+                WHERE url IS NOT NULL
+                """,(row,index) -> row.getString(1),id,id,id);
+    }
     @Override public List<ArticleLifecycle.Revision> revisions(UUID id) {
         return jdbc.query("SELECT version,saved_at,actor_id,snapshot->>'title' AS title,snapshot->>'status' AS status FROM article_revision WHERE article_id=? ORDER BY version DESC LIMIT 20",
                 (row,index) -> new ArticleLifecycle.Revision(row.getLong("version"),row.getTimestamp("saved_at").toInstant(),row.getString("title"),row.getString("status"),row.getObject("actor_id",UUID.class)),id);

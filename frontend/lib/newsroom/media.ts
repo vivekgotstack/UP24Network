@@ -13,6 +13,7 @@ export type MediaAsset = {
   archiveEligible: boolean;
   version: number;
   retentionSyncPending: boolean;
+  keepInLibrary: boolean;
 };
 export type MediaPage = {
   items: MediaAsset[];
@@ -23,10 +24,11 @@ export type MediaPage = {
   storedBytes: number;
   quotaBytes: number;
 };
-export async function uploadPhotograph(file: File): Promise<MediaAsset> {
+export async function uploadPhotograph(file: File, keepInLibrary: boolean): Promise<MediaAsset> {
   await cms<Account>('auth/me');
   const data = new FormData();
   data.set('file', file);
+  data.set('keepInLibrary', String(keepInLibrary));
   const response = await fetch('/api/media', {
     method: 'POST',
     headers: await csrfHeaders(),

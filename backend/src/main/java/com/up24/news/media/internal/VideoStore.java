@@ -13,7 +13,12 @@ interface VideoStore {
     void quotaLock();
     long reservedBytes();
     long pendingFor(UUID owner);
-    void insert(UUID id,String name,long bytes,long reserved,UUID owner,StorageLocation source,Instant expiresAt);
+    void insert(UUID id,String name,long bytes,long reserved,UUID owner,StorageLocation source,Instant expiresAt,boolean keepInLibrary);
+    void markOrphan(UUID id);
+    boolean keepInLibrary(UUID id);
+    boolean orphanDue(UUID id);
+    List<UUID> dueOrphans();
+    void deferOrphan(UUID id);
     MediaVideos.Page list(UUID actor,boolean privileged,int page,int size);
     void queued(UUID id,UUID jobId);
     boolean acquireUpload(UUID id,UUID token);

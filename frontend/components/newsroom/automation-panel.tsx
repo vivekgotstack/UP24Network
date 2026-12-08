@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button';
+import { YouTubeFeedSettings } from '@/components/newsroom/youtube-feed-settings';
 
 export type AutomationJob = {
   key: string;
@@ -70,7 +71,7 @@ export function AutomationPanel({ jobs, busy, onSettings, onRun }: Props) {
               <AutomationSwitch job={job} busy={busy} onSettings={onSettings} />
             </div>
             {job.key === 'youtube' && (
-              <p className="cms-muted">Turn on to publish new uploads from the official YouTube channel automatically. Published videos stay available when the schedule is off. Use Import now for a one-time import.</p>
+              <p className="cms-muted">Turn on to keep the homepage channel feed up to date. Use Refresh feed for a one-time refresh.</p>
             )}
             <p className="cms-muted">{job.configurationDetail}</p>
             {job.key === 'rashifal' && !job.configured && (
@@ -130,9 +131,10 @@ export function AutomationPanel({ jobs, busy, onSettings, onRun }: Props) {
                 disabled={busy || job.running || !job.configured}
                 onClick={() => void onRun(job)}
               >
-                {job.running ? 'Running…' : job.key === 'youtube' ? 'Import now' : 'Run now'}
+                {job.running ? 'Running…' : job.key === 'youtube' ? 'Refresh feed' : 'Run now'}
               </Button>
             </div>
+            {job.key === 'youtube' && <YouTubeFeedSettings lastRunAt={job.lastRunAt} busy={busy || job.running} />}
             {job.key === 'rashifal' && (
               <p className="cms-muted">
                 Daily means 00:05 IST. Rechecking the same day uses the saved edition without

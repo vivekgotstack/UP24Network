@@ -25,12 +25,15 @@ class MediaController {
     MediaLibrary.Page list(@RequestParam(defaultValue="1") int page,@RequestParam(defaultValue="24") int size) { return media.list(page,size); }
     @PostMapping(value="/api/admin/media",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("@access.hasAny('ADMIN','EDITOR','REPORTER')")
-    MediaLibrary.Asset upload(@RequestPart MultipartFile file,@RequestParam int originalBytes) throws IOException {
+    MediaLibrary.Asset upload(@RequestPart MultipartFile file,@RequestParam int originalBytes,
+                              @RequestParam(defaultValue="false") boolean keepInLibrary) throws IOException {
         if(file.getSize()>2*1024*1024) throw new MediaProblem(MediaProblem.Reason.INVALID,"The optimized photograph must fit within 2 MiB.");
-        return media.upload(file.getOriginalFilename(),file.getBytes(),originalBytes,access.current().id());
+        return media.upload(file.getOriginalFilename(),file.getBytes(),originalBytes,access.current().id(),keepInLibrary);
     }
     @DeleteMapping("/api/admin/media/{id}") @PreAuthorize("@access.hasAny('ADMIN')") @ResponseStatus(HttpStatus.NO_CONTENT)
     void remove(@PathVariable String id) { media.remove(id); }
+    @PutMapping("/api/admin/media/{id}/keep") @PreAuthorize("@access.hasAny('ADMIN')") @ResponseStatus(HttpStatus.NO_CONTENT)
+    void keep(@PathVariable String id) { media.keepInLibrary(id); }
     @GetMapping("/media/{id:[a-f0-9]{64}}.webp")
     ResponseEntity<Resource> image(@PathVariable String id,WebRequest request) throws IOException {
         var asset=media.find(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));

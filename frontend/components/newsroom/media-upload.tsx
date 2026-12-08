@@ -5,9 +5,11 @@ import { uploadPhotograph, type MediaAsset } from '@/lib/newsroom/media';
 export function MediaUpload({
   onUploaded,
   disabled = false,
+  keepInLibrary = false,
 }: {
   onUploaded: (asset: MediaAsset) => void;
   disabled?: boolean;
+  keepInLibrary?: boolean;
 }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState('');
@@ -27,7 +29,7 @@ export function MediaUpload({
             try {
               if (file.size > 12 * 1024 * 1024)
                 throw new Error('Choose a photograph smaller than 12 MB.');
-              onUploaded(await uploadPhotograph(file));
+              onUploaded(await uploadPhotograph(file, keepInLibrary));
             } catch (reason) {
               setError(reason instanceof Error ? reason.message : 'Upload failed.');
             } finally {

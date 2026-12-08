@@ -2,6 +2,7 @@ package com.up24.news.article.internal;
 
 import com.up24.news.branding.PublicationBrand;
 import com.up24.news.article.ArticleDesk;
+import com.up24.news.article.ArticleMediaUsage;
 import com.up24.news.article.ArticleView;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
@@ -120,6 +121,8 @@ final class ArticleFieldPolicy {
         if (kind.equals("image") && Set.of("/brand/up24-logo.png", "/brand/newsroom-banner.png").contains(text)) {
             return PublicationBrand.LOGO;
         }
+        var managed=ArticleMediaUsage.managedPath(text);
+        if (managed!=null && managed.endsWith(kind.equals("image")?".webp":".mp4")) return managed;
         boolean local = (text.matches("^/(images|brand|videos)/[A-Za-z0-9._/-]+$") && !text.contains(".."))
                 || (kind.equals("image") && text.matches("^/media/[a-f0-9]{64}\\.webp$"))
                 || (kind.equals("video") && text.matches("^/media/videos/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\\.mp4$"));

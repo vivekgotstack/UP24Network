@@ -1,10 +1,9 @@
 package com.up24.news.automation.internal;
 
-import com.up24.news.branding.PublicationBrand;
-import com.up24.news.article.ArticleDesk;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.w3c.dom.Element;
+import org.xml.sax.helpers.DefaultHandler;
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.ByteArrayInputStream;
@@ -19,28 +18,38 @@ import java.util.Set;
 class YouTubeSource implements AutomationSource {
     static final String CHANNEL_ID = "UC5Gu1A0d70QSUThd_7VrPew";
     private final RestClient http;
-    private final ArticleDesk articles;
+    private final YouTubeFeed feed;
     private final YouTubeDataClient data;
 
-    YouTubeSource(RestClient.Builder builder, ArticleDesk articles,YouTubeDataClient data) {
+    YouTubeSource(RestClient.Builder builder, YouTubeFeed feed, YouTubeDataClient data) {
         this.http = SourceClients.create(builder, "https://www.youtube.com");
-        this.articles = articles;
-        this.data=data;
+        this.feed = feed;
+        this.data = data;
     }
 
     @Override public String key() { return "youtube"; }
-    @Override public Status status() { return new Status(true,data.configured()?"Official channel updates through the YouTube Data API.":"Official channel RSS feed. Configure YOUTUBE_API_KEY for the keyed Data API adapter."); }
+    @Override public int minIntervalMinutes() { return 15; }
+    @Override public int maxIntervalMinutes() { return 360; }
+    @Override public Status status() { return new Status(true, data.configured()
+            ? "Reads the official uploads playlist through the YouTube Data API."
+            : "Reads the official channel RSS feed. YOUTUBE_API_KEY is optional."); }
 
     @Override public Prepared prepare() {
-        if(data.configured()) {
-            var reports=data.prepare();return () -> (int)reports.stream().filter(articles::importPublished).count();
-        }
-        byte[] feed = http.get().uri("/feeds/videos.xml?channel_id=" + CHANNEL_ID).retrieve().body(byte[].class);
-        List<ArticleDesk.Imported> reports = decode(feed);
-        return () -> (int) reports.stream().filter(articles::importPublished).count();
+        var uploads = data.configured() ? data.prepare()
+                : decode(http.get().uri("/feeds/videos.xml?channel_id=" + CHANNEL_ID).exchange((request, response) -> {
+                    if (!response.getStatusCode().is2xxSuccessful()) {
+                        throw new IllegalStateException("The YouTube channel could not be retrieved.");
+                    }
+                    return response.getBody().readNBytes(2_000_001);
+                }));
+        return () -> feed.refresh(uploads);
     }
 
-    static List<ArticleDesk.Imported> decode(byte[] feed) {
+    @Override public String resultMessage(int count) {
+        return "Cached " + count + " uploads from the official YouTube channel.";
+    }
+
+    static List<YouTubeFeedVideo> decode(byte[] feed) {
         if (feed == null || feed.length == 0 || feed.length > 2_000_000) throw new IllegalArgumentException("Invalid channel feed");
         try {
             var factory = DocumentBuilderFactory.newInstance();
@@ -51,7 +60,9 @@ class YouTubeSource implements AutomationSource {
             factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
             factory.setXIncludeAware(false);
             factory.setExpandEntityReferences(false);
-            var document = factory.newDocumentBuilder().parse(new ByteArrayInputStream(feed));
+            var parser = factory.newDocumentBuilder();
+            parser.setErrorHandler(new DefaultHandler());
+            var document = parser.parse(new ByteArrayInputStream(feed));
             Element root = document.getDocumentElement();
             String channel = text(root, "channelId");
             if (!"feed".equals(root.getLocalName()) || !(CHANNEL_ID.equals(channel) || CHANNEL_ID.substring(2).equals(channel))
@@ -60,7 +71,7 @@ class YouTubeSource implements AutomationSource {
             }
             var entries = root.getElementsByTagNameNS("*", "entry");
             if (entries.getLength() > 50) throw new IllegalArgumentException("Unexpected feed size");
-            var reports = new ArrayList<ArticleDesk.Imported>();
+            var videos = new ArrayList<YouTubeFeedVideo>();
             var ids = new HashSet<String>();
             for (int index = 0; index < entries.getLength(); index++) {
                 Element entry = (Element) entries.item(index);
@@ -75,12 +86,9 @@ class YouTubeSource implements AutomationSource {
                         || !image.getPath().startsWith("/vi/" + id + "/") || image.getRawUserInfo() != null) {
                     throw new IllegalArgumentException("Unexpected video thumbnail host or path");
                 }
-                reports.add(new ArticleDesk.Imported("youtube:" + id, "video-" + id, title,
-                        "From " + PublicationBrand.NAME + " on YouTube.", "Videos", PublicationBrand.NAME, thumbnail, title, null, id,
-                        List.of("Watch this report on the official " + PublicationBrand.NAME + " YouTube channel."),
-                        Instant.parse(text(entry, "published")), false, "https://www.youtube.com/watch?v=" + id, ""));
+                videos.add(new YouTubeFeedVideo(id, title, thumbnail, Instant.parse(text(entry, "published"))));
             }
-            return List.copyOf(reports);
+            return List.copyOf(videos);
         } catch (Exception exception) {
             throw new IllegalArgumentException("The channel feed could not be validated", exception);
         }

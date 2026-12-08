@@ -6,12 +6,12 @@ import { copy } from '@/lib/locale';
 import { getReaderLocale } from '@/lib/reader-locale';
 import styles from './air-quality.module.css';
 
-export async function AirQualityStrip() {
+export async function AirQualityStrip({ preferredCities }: { preferredCities: readonly string[] }) {
   const [readings, locale] = await Promise.all([getAirQuality(), getReaderLocale()]);
-  const cities = readings
-    .filter((city) => city.observedAt !== null)
-    .sort((a, b) => Number(a.stale) - Number(b.stale) || Number(b.featured) - Number(a.featured))
-    .slice(0, 2);
+  const available = readings.filter((city) => city.observedAt !== null);
+  const cities = preferredCities.length > 0
+    ? preferredCities.flatMap((key) => available.filter((city) => city.key === key))
+    : available.sort((a, b) => Number(a.stale) - Number(b.stale) || Number(b.featured) - Number(a.featured)).slice(0, 2);
   if (cities.length === 0) return null;
   return (
     <section className={styles.strip} aria-labelledby="air-quality-strip-title">

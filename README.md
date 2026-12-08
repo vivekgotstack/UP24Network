@@ -27,10 +27,48 @@ Put production secrets in **`backend/.env`** using unquoted `KEY=value` lines. O
 | `UP24_S3_BUCKET`, `AWS_REGION` | Private bucket and Region when using `s3` |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Scoped IAM credentials for the VPS. Add `AWS_SESSION_TOKEN` only for temporary credentials |
 | `UP24_MEDIA_CDN_URL` | CloudFront HTTPS origin with no path |
+| `UP24_MEDIA_CLOUDFRONT_DISTRIBUTION_ID` | CloudFront distribution ID for the media CDN. Required to finish S3 public-media deletions |
 | `ASTROLOGICS_API_KEY` | Optional key for daily Rashifal |
 | `CPCB_API_KEY` | Optional data.gov.in key for CPCB monitoring station readings |
 | `NEWSLETTER_LIST_ID`, `NEWSLETTER_DOI_TEMPLATE_ID` | Optional Brevo double opt-in list and template IDs |
 | `YOUTUBE_API_KEY` | Optional YouTube Data API key. The feed also supports RSS |
+
+### Article media removal
+
+Moving a report to Trash keeps its images and videos. Permanent deletion queues
+media without any remaining article, revision, or pending-review references.
+If an identical photograph was just uploaded again, cleanup gives the editor up
+to one hour to attach it. The background cleanup also rechecks shared assets if
+their remaining references are later removed.
+
+Uploads made directly in **Media library** are kept for reuse. Use **Keep in
+library** to protect a specific existing asset from automatic cleanup, including
+one used outside the newsroom. Older uploads with no surviving article history
+remain in the library because their original purpose cannot be inferred. Review
+those assets in **Media library**, then use **Delete unused image** or **Remove
+unused video** for each confirmed orphan. Both actions check for current uses.
+
+For S3, set `UP24_MEDIA_CLOUDFRONT_DISTRIBUTION_ID` in `backend/.env` to the
+distribution serving `UP24_MEDIA_CDN_URL`. Grant the backend's existing AWS
+identity `s3:DeleteObject` on the configured image, published-video, and
+private-video prefixes. Add this IAM statement for the media distribution.
+
+```json
+{
+  "Effect": "Allow",
+  "Action": "cloudfront:CreateInvalidation",
+  "Resource": "arn:aws:cloudfront::<aws-account-id>:distribution/<distribution-id>"
+}
+```
+
+Use the distribution's AWS account ID and distribution ID in the ARN. Public
+image and playback object deletions submit CloudFront invalidations. Private
+video originals are removed from S3 without an invalidation. CloudFront applies
+accepted requests asynchronously. Failed cleanup remains queued for retry.
+S3 versioning preserves noncurrent copies after deletion. Their retention is
+controlled by the bucket's version lifecycle policy.
+[CloudFront IAM actions](https://docs.aws.amazon.com/service-authorization/latest/reference/list_cloudfront.html)
+and [S3 delete behavior](https://docs.aws.amazon.com/AmazonS3/latest/API/API_DeleteObject.html).
 
 ### Newsletter
 
@@ -64,7 +102,8 @@ The homepage uses SportScore's free editorial cricket widget. It updates automat
 Set `CPCB_API_KEY` in `backend/.env`, prepare and deploy, then enable **CPCB air quality**
 under **Admin → Automations**. Select **Run now** for the first refresh. The homepage card
 has its own toggle under **Admin → Site settings → Front-page sections**, alongside live cricket
-scores and Daily Rashifal. Each scheduled run
+scores and Daily Rashifal. Choose up to two cities in display order, or leave both slots empty
+to use available readings automatically. Each scheduled run
 paginates the data.gov.in resource and matches observations to the configured cities and states.
 PostgreSQL holds the station snapshots and the deployment’s Redis cache serves repeat reads.
 The site labels observations as previous readings after three hours and hides them after 24 hours.
@@ -72,6 +111,17 @@ The site labels observations as previous readings after three hours and hides th
 The feed’s pollutant averages lack verified units, averaging windows, and completeness data. The
 site displays them as source-reported values and leaves National AQI unavailable. CPCB’s National
 AQI method requires validated pollutant sub-indices, including PM₂.₅ or PM₁₀. [CPCB methodology](https://www.cpcb.nic.in/displaypdf.php?id=bmF0aW9uYWwtYWlyLXF1YWxpdHktaW5kZXgvSG93X0FRSV9DYWxjdWxhdGVkLnBkZg%3D%3D)
+
+### Homepage YouTube feed
+
+Enable **YouTube channel feed** in **Admin → Automations**, then use **Refresh feed** to load
+the first set of uploads. **Customize homepage videos** controls the card count, priority,
+display titles and hidden uploads. Redis keeps the feed for up to six hours after a successful
+refresh. PostgreSQL stores the editorial settings. YouTube continues to host the videos.
+
+Publish a video as an article to include it in **Latest** and the editorial video archive.
+Existing auto-imported URLs continue to resolve, and reports editors took control of remain
+in editorial listings.
 
 ## Deploy to the VPS
 
