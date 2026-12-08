@@ -30,6 +30,9 @@ class MediaStorage implements BinaryStorage {
     }
     @Override public StorageLocation target(String id) { return provider(backend).target(id); }
     @Override public void put(StorageLocation location,byte[] bytes) throws IOException { provider(location.backend()).put(location,bytes); }
+    @Override public void restoreIfMissing(StorageLocation location,byte[] bytes,boolean archiveEligible) throws IOException {
+        provider(location.backend()).restoreIfMissing(location,bytes,archiveEligible);
+    }
     @Override public Delivery delivery(StorageLocation location) throws IOException { return provider(location.backend()).delivery(location); }
     @Override public void delete(StorageLocation location) throws IOException { provider(location.backend()).delete(location); }
 }

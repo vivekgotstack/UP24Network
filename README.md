@@ -65,6 +65,8 @@ Use the distribution's AWS account ID and distribution ID in the ARN. Public
 image and playback object deletions submit CloudFront invalidations. Private
 video originals are removed from S3 without an invalidation. CloudFront applies
 accepted requests asynchronously. Failed cleanup remains queued for retry.
+Uploading the same photograph again restores a missing S3 object under its
+existing media address. A healthy copy keeps its existing storage tags.
 S3 versioning preserves noncurrent copies after deletion. Their retention is
 controlled by the bucket's version lifecycle policy.
 [CloudFront IAM actions](https://docs.aws.amazon.com/service-authorization/latest/reference/list_cloudfront.html)

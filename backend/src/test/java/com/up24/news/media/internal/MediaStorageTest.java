@@ -19,6 +19,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 import software.amazon.awssdk.services.cloudfront.CloudFrontClient;
 import software.amazon.awssdk.services.cloudfront.model.CloudFrontException;
 import software.amazon.awssdk.services.cloudfront.model.CreateInvalidationRequest;
+import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
+import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.services.s3.model.S3Exception;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -31,6 +36,7 @@ import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -225,5 +231,39 @@ class MediaStorageTest {
             assertThat(request.invalidationBatch().callerReference()).isEqualTo("image-delete-"+token);
             assertThat(request.invalidationBatch().paths().items()).containsExactly("/images/"+id+".webp*");
         });
+    }
+
+    @Test void reuploadRestoresAnExternallyDeletedS3ImageWithoutCreatingADuplicate() throws Exception {
+        var client=mock(S3Client.class);
+        var storage=new S3BinaryStorage(client,new S3Settings("test-media-bucket","ap-south-1","images/","https://media.example.test"));
+        var media=new MediaService(store,storage,usage,Clock.systemUTC(),baseline+red.length,cleanup);
+        var present=new AtomicBoolean();
+        var writes=new ArrayList<PutObjectRequest>();
+        when(client.putObject(any(PutObjectRequest.class),any(RequestBody.class))).thenAnswer(call -> {
+            if (!present.compareAndSet(false,true)) throw S3Exception.builder().statusCode(412).build();
+            writes.add(call.getArgument(0));
+            return null;
+        });
+        when(client.deleteObject(any(DeleteObjectRequest.class))).thenAnswer(call -> {
+            present.set(false);
+            return null;
+        });
+        var first=tx.execute(status -> media.upload("first.webp",red,1000,actor));
+        tx.executeWithoutResult(status -> {
+            store.lockQuota();
+            store.eligibility(first.id(),first.version(),false);
+        });
+        storage.delete(storage.target(first.id()));
+
+        var restored=tx.execute(status -> media.upload("restore.webp",red,1000,actor));
+        var reused=tx.execute(status -> media.upload("reused.webp",red,1000,actor));
+
+        assertThat(restored.id()).isEqualTo(first.id()).isEqualTo(reused.id());
+        assertThat(store.usedBytes()).isEqualTo(baseline+red.length);
+        assertThat(present.get()).isTrue();
+        assertThat(writes).hasSize(2);
+        assertThat(writes.getLast().key()).isEqualTo(writes.getFirst().key());
+        assertThat(writes.getLast().ifNoneMatch()).isEqualTo("*");
+        assertThat(writes.getLast().tagging()).isEqualTo("up24-retention=excluded");
     }
 }

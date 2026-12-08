@@ -29,14 +29,14 @@ const labels: Record<string, string> = {
   INTERRUPTED: 'Ready to resume',
 };
 
-export function MediaMigrationPanel() {
+export function MediaMigrationPanel({ visible }: { visible: boolean }) {
   const session = useSession(),
     client = useQueryClient();
   const result = useNewsroomResource<MigrationStatus>(
     session.data,
     'admin/media/storage/migration',
-    session.data?.role === 'ADMIN',
-    { refetchInterval: 15000 },
+    session.data?.role === 'ADMIN' && visible,
+    { refetchInterval: (status) => status && activeStates.has(status.state) ? 15000 : false },
   );
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(''),

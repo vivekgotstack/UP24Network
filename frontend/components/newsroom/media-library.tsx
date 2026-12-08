@@ -1,28 +1,43 @@
 'use client';
 import { useState } from 'react';
 import Image from 'next/image';
+import dynamic from 'next/dynamic';
 import { useQueryClient } from '@tanstack/react-query';
 import { AdminWorkspace } from '@/components/newsroom/admin-workspace';
 import { MediaUpload } from '@/components/newsroom/media-upload';
-import { MediaStoragePanel } from '@/components/newsroom/media-storage-panel';
-import { VideoLibraryPanel } from '@/components/newsroom/video-library-panel';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Button } from '@/components/ui/button';
-import { useSession, useNewsroomResource } from '@/lib/session';
+import { newsroomQuery, useSession, useNewsroomResource } from '@/lib/session';
 import { cms } from '@/lib/cms';
-import type { MediaAsset, MediaPage } from '@/lib/newsroom/media';
+import { photoPagePath, type MediaAsset, type MediaPage } from '@/lib/newsroom/media';
+
+const VideoLibraryPanel = dynamic(() => import('@/components/newsroom/video-library-panel').then((module) => module.VideoLibraryPanel), {
+  loading: () => <p role="status">Opening videos…</p>,
+});
+const MediaStoragePanel = dynamic(() => import('@/components/newsroom/media-storage-panel').then((module) => module.MediaStoragePanel), {
+  loading: () => <p role="status">Opening storage settings…</p>,
+});
+const panels = ['Photos', 'Videos', 'Storage'] as const;
+type Panel = typeof panels[number];
 
 export function MediaLibrary() {
   const session = useSession(),
     client = useQueryClient();
+  const [panel, setPanel] = useState<Panel>('Photos');
+  const [visited, setVisited] = useState<Panel[]>(['Photos']);
   const [page, setPage] = useState(1),
     [error, setError] = useState(''),
     [selected, setSelected] = useState<MediaAsset | null>(null);
   const result = useNewsroomResource<MediaPage>(
     session.data,
-    `admin/media?page=${page}&size=24`,
-    session.data?.role === 'ADMIN',
+    photoPagePath(page),
+    session.data?.role === 'ADMIN' && panel === 'Photos',
+    { keepPage: true },
   );
+  const prefetchPage = (next: number) => {
+    if (session.data?.role === 'ADMIN' && next >= 1 && next <= (result.data?.pages ?? 1))
+      void client.prefetchQuery(newsroomQuery<MediaPage>(session.data.id, photoPagePath(next)));
+  };
   const refresh = () =>
     client.invalidateQueries({
       predicate: (query) =>
@@ -32,9 +47,18 @@ export function MediaLibrary() {
     });
   return (
     <AdminWorkspace title="Media library" active="media">
-      <MediaStoragePanel />
-      <VideoLibraryPanel />
-      <section className="admin-card">
+      <div className="cms-tabs" role="group" aria-label="Media library views">
+        {panels.map((name) => <Button key={name} variant="outline" aria-pressed={panel === name}
+          data-state={panel === name ? 'active' : undefined}
+          onClick={() => {
+            setPanel(name);
+            if (!visited.includes(name)) setVisited([...visited, name]);
+          }}>{name}</Button>)}
+      </div>
+      {visited.includes('Videos') && <div hidden={panel !== 'Videos'}><VideoLibraryPanel visible={panel === 'Videos'} /></div>}
+      {visited.includes('Storage') && <div hidden={panel !== 'Storage'}><MediaStoragePanel visible={panel === 'Storage'} /></div>}
+      <div hidden={panel !== 'Photos'}>
+      <section className="admin-card" aria-busy={result.isLoading || result.isPlaceholderData}>
         <h2>Publication photographs</h2>
         <p>
           {result.data?.total ?? 0} photographs ·{' '}
@@ -72,9 +96,9 @@ export function MediaLibrary() {
             {error || result.error?.message}
           </p>
         )}
-        {result.isLoading && <p role="status">Loading the media library…</p>}
+        {result.isLoading && <p role="status">Loading photographs…</p>}
         <div className="media-grid">
-          {result.data?.items.map((asset) => (
+          {result.data?.items.map((asset, index) => (
             <article className="media-item" key={asset.id}>
               <Image
                 src={asset.url}
@@ -82,7 +106,8 @@ export function MediaLibrary() {
                 alt={asset.name}
                 width={asset.width}
                 height={asset.height}
-                sizes="(max-width:600px) 85vw,33vw"
+                loading={index === 0 ? 'eager' : 'lazy'}
+                fetchPriority={index === 0 ? 'high' : undefined}
               />
               <strong>{asset.name}</strong>
               <p>
@@ -127,7 +152,9 @@ export function MediaLibrary() {
         <div className="cms-row-actions">
           <Button
             variant="outline"
-            disabled={page <= 1}
+            disabled={page <= 1 || result.isPlaceholderData}
+            onPointerEnter={() => prefetchPage(page - 1)}
+            onFocus={() => prefetchPage(page - 1)}
             onClick={() => setPage((value) => value - 1)}
           >
             Previous
@@ -137,7 +164,9 @@ export function MediaLibrary() {
           </span>
           <Button
             variant="outline"
-            disabled={page >= (result.data?.pages ?? 1)}
+            disabled={page >= (result.data?.pages ?? 1) || result.isPlaceholderData}
+            onPointerEnter={() => prefetchPage(page + 1)}
+            onFocus={() => prefetchPage(page + 1)}
             onClick={() => setPage((value) => value + 1)}
           >
             Next
@@ -165,6 +194,7 @@ export function MediaLibrary() {
           }}
         />
       </section>
+      </div>
     </AdminWorkspace>
   );
 }

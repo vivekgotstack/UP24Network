@@ -21,22 +21,31 @@ final class S3BinaryStorage implements BinaryStorage {
             throw new MediaProblem(MediaProblem.Reason.STORAGE,"This media location requires its original S3 bucket configuration.");
     }
     @Override public void put(StorageLocation location,byte[] bytes) throws IOException {
+        put(location,bytes,true,false);
+    }
+    @Override public void restoreIfMissing(StorageLocation location,byte[] bytes,boolean archiveEligible) throws IOException {
+        put(location,bytes,archiveEligible,true);
+    }
+    private void put(StorageLocation location,byte[] bytes,boolean archiveEligible,boolean registered) throws IOException {
         validate(location);
         String id=location.key().substring(location.key().lastIndexOf('/')+1).replace(".webp","");
+        String checksum=Base64.getEncoder().encodeToString(HexFormat.of().parseHex(id));
         try {
             client.putObject(PutObjectRequest.builder().bucket(location.bucket()).key(location.key()).contentType("image/webp")
                     .contentLength((long)bytes.length).storageClass(StorageClass.STANDARD).ifNoneMatch("*")
-                    .checksumSHA256(Base64.getEncoder().encodeToString(HexFormat.of().parseHex(id)))
-                    .cacheControl("public,max-age=31536000,immutable").tagging("up24-retention=gir-eligible").build(),RequestBody.fromBytes(bytes));
+                    .checksumSHA256(checksum).cacheControl("public,max-age=31536000,immutable")
+                    .tagging("up24-retention="+(archiveEligible?"gir-eligible":"excluded")).build(),RequestBody.fromBytes(bytes));
         } catch(S3Exception exception) {
-            // Content-addressed keys are immutable. An earlier identical write may
-            // survive a DB rollback; verify it before reusing it.
             if(exception.statusCode()==412) {
+                // A registered, immutable object already exists. Reusing it does
+                // not write a new version or change any of its tags.
+                if (registered) return;
+                // An earlier write may have survived a failed DB transaction.
                 try {
                     var existing=client.headObject(HeadObjectRequest.builder().bucket(location.bucket()).key(location.key())
                             .checksumMode(ChecksumMode.ENABLED).build());
-                    if(existing.contentLength()==bytes.length && Base64.getEncoder().encodeToString(HexFormat.of().parseHex(id)).equals(existing.checksumSHA256())) {
-                        eligibility(location,true);
+                    if(existing.contentLength()==bytes.length && checksum.equals(existing.checksumSHA256())) {
+                        eligibility(location,archiveEligible);
                         return;
                     }
                 } catch(RuntimeException ignored) { }

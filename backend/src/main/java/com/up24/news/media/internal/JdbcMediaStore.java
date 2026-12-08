@@ -50,12 +50,12 @@ class JdbcMediaStore implements MediaStore {
         lockQuota();
         var existing=find(asset.id());
         if(existing.isPresent()) {
-            jdbc.update("""
+            var reused=jdbc.queryForObject("""
                     UPDATE media_asset SET keep_in_library=keep_in_library OR ?,reused_at=CURRENT_TIMESTAMP,
                         orphan_cleanup_after=CASE WHEN keep_in_library OR ? OR orphan_cleanup_after IS NULL THEN NULL
-                            ELSE CURRENT_TIMESTAMP+INTERVAL '1 hour' END WHERE id=?
-                    """,keepInLibrary,keepInLibrary,asset.id());
-            return new Reservation(existing.get(),false);
+                            ELSE CURRENT_TIMESTAMP+INTERVAL '1 hour' END WHERE id=? RETURNING *
+                    """,ASSET,keepInLibrary,keepInLibrary,asset.id());
+            return new Reservation(reused,false);
         }
         completedDeletion(new Deletion(asset.id(),location));
         long storedBytes=usedBytes();

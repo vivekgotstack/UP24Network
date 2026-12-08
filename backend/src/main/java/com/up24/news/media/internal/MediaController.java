@@ -1,6 +1,7 @@
 package com.up24.news.media.internal;
 
 import com.up24.news.identity.Access;
+import com.up24.news.identity.Accounts;
 import com.up24.news.media.MediaLibrary;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
@@ -28,7 +29,9 @@ class MediaController {
     MediaLibrary.Asset upload(@RequestPart MultipartFile file,@RequestParam int originalBytes,
                               @RequestParam(defaultValue="false") boolean keepInLibrary) throws IOException {
         if(file.getSize()>2*1024*1024) throw new MediaProblem(MediaProblem.Reason.INVALID,"The optimized photograph must fit within 2 MiB.");
-        return media.upload(file.getOriginalFilename(),file.getBytes(),originalBytes,access.current().id(),keepInLibrary);
+        var actor=access.current();
+        if (keepInLibrary && actor.role()!=Accounts.Role.ADMIN) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        return media.upload(file.getOriginalFilename(),file.getBytes(),originalBytes,actor.id(),keepInLibrary);
     }
     @DeleteMapping("/api/admin/media/{id}") @PreAuthorize("@access.hasAny('ADMIN')") @ResponseStatus(HttpStatus.NO_CONTENT)
     void remove(@PathVariable String id) { media.remove(id); }

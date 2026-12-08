@@ -48,19 +48,29 @@ export function useNewsroomResource<T>(
   account: Account | null | undefined,
   path: string,
   permitted = true,
-  options?: { refetchInterval?: number | false },
+  options?: { refetchInterval?: number | false | ((data: T | undefined) => number | false); keepPage?: boolean },
 ) {
   const client = useQueryClient();
-  const key = ['newsroom', account?.id, path] as const;
+  const query = newsroomQuery<T>(account?.id, path);
+  const { refetchInterval } = options ?? {};
   const result = useQuery<T, CmsError>({
-    queryKey: key,
-    queryFn: ({ signal }) => cms<T>(path, 'GET', undefined, { signal }),
+    ...query,
     enabled: Boolean(account && permitted),
-    refetchInterval: options?.refetchInterval,
+    refetchInterval: typeof refetchInterval === 'function' ? (current) => refetchInterval(current.state.data) : refetchInterval,
+    placeholderData: options?.keepPage
+      ? (data, previous) => previous?.queryKey[1] === account?.id ? data : undefined
+      : undefined,
   });
   const refresh = useCallback(
     () => (account && permitted ? result.refetch() : Promise.resolve(undefined)),
     [account, permitted, result.refetch],
   );
-  return { ...result, refetch: refresh, setData: (data: T) => client.setQueryData(key, data) };
+  return { ...result, refetch: refresh, setData: (data: T) => client.setQueryData(query.queryKey, data) };
+}
+
+export function newsroomQuery<T>(accountId: Account['id'] | undefined, path: string) {
+  return {
+    queryKey: ['newsroom', accountId, path] as const,
+    queryFn: ({ signal }: { signal: AbortSignal }) => cms<T>(path, 'GET', undefined, { signal }),
+  };
 }

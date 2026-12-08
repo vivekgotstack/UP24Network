@@ -11,6 +11,7 @@ import org.springframework.core.io.Resource;
 import org.springframework.http.*;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.context.request.WebRequest;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -29,7 +30,11 @@ class VideoController {
     @GetMapping("/api/admin/videos") @PreAuthorize("@access.hasAny('ADMIN','EDITOR','REPORTER')")
     MediaVideos.Page list(@RequestParam(defaultValue="1") int page,@RequestParam(defaultValue="12") int size) { return videos.list(access.current().id(),privileged(),page,size); }
     @PostMapping("/api/admin/videos/tickets") @PreAuthorize("@access.hasAny('ADMIN','EDITOR','REPORTER')")
-    MediaVideos.Ticket ticket(@Valid @RequestBody NewVideo input) { return videos.ticket(input.name(),input.bytes(),access.current().id(),input.keepInLibrary()); }
+    MediaVideos.Ticket ticket(@Valid @RequestBody NewVideo input) {
+        var actor=access.current();
+        if (input.keepInLibrary() && actor.role()!=Accounts.Role.ADMIN) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        return videos.ticket(input.name(),input.bytes(),actor.id(),input.keepInLibrary());
+    }
     @PutMapping(value="/api/admin/videos/{id}/source",consumes=MediaType.APPLICATION_OCTET_STREAM_VALUE)
     @PreAuthorize("@access.hasAny('ADMIN','EDITOR','REPORTER')") @ResponseStatus(HttpStatus.NO_CONTENT)
     void source(@PathVariable UUID id,HttpServletRequest request) throws IOException { delivery.receive(id,access.current().id(),privileged(),request.getInputStream(),request.getContentLengthLong()); }

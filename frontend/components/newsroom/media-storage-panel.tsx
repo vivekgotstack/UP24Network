@@ -27,12 +27,12 @@ type StorageStatus = {
   pendingDeletions: number;
   policy: Policy;
 };
-export function MediaStoragePanel() {
+export function MediaStoragePanel({ visible }: { visible: boolean }) {
   const session = useSession();
   const result = useNewsroomResource<StorageStatus>(
     session.data,
     'admin/media/storage',
-    session.data?.role === 'ADMIN',
+    session.data?.role === 'ADMIN' && visible,
     { refetchInterval: 30000 },
   );
   const [draft, setDraft] = useState<Policy | null>(null);
@@ -204,7 +204,7 @@ export function MediaStoragePanel() {
           {result.error.message}
         </p>
       )}
-      <MediaMigrationPanel />
+      <MediaMigrationPanel visible={visible} />
     </section>
   );
 }

@@ -63,7 +63,8 @@ class MediaService implements MediaLibrary {
                 var asset=new Asset(id,"/media/"+id+".webp",safeName,bytes.length,originalBytes,width,height,clock.instant());
                 var location=storage.target(id);
                 var reservation=media.reserve(asset,actor,quotaBytes,location,keepInLibrary);
-                if(reservation.inserted()) storage.put(location,bytes);
+                if (reservation.inserted()) storage.put(location,bytes);
+                else storage.restoreIfMissing(media.location(id).orElseThrow(),bytes,reservation.asset().archiveEligible());
                 return reservation.asset();
             } finally { reader.dispose(); }
         } catch(IOException exception) { throw new MediaProblem(MediaProblem.Reason.STORAGE,"The image could not be stored. Try again."); }

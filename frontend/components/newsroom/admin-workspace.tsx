@@ -2,8 +2,10 @@
 
 import type { ReactNode } from 'react';
 import Link from 'next/link';
+import { useQueryClient } from '@tanstack/react-query';
 import { LayoutDashboard, FileText, Users, Settings2, Images, Newspaper, SlidersHorizontal, Trash2, Activity, Inbox, ClipboardCheck, ChartNoAxesColumn } from 'lucide-react';
-import { useSession } from '@/lib/session';
+import { newsroomQuery, useSession } from '@/lib/session';
+import { photoPagePath } from '@/lib/newsroom/media';
 import { BrandLogo } from '@/components/brand-logo';
 import { Button } from '@/components/ui/button';
 
@@ -24,9 +26,18 @@ const adminPages = [
 ];
 
 export function AdminNavigation({ active, staff = false }: { active: string; staff?: boolean }) {
+  const { data: account } = useSession();
+  const client = useQueryClient();
+  const prefetchMedia = () => {
+    if (account?.newsroomAccess && account.role === 'ADMIN')
+      void client.prefetchQuery(newsroomQuery(account.id, photoPagePath(1)));
+  };
   const pages = staff ? adminPages.slice(0,2).map(item => ({ ...item, href: item.href.replace('/admin','/newsroom') })) : adminPages;
   return <nav className="cms-tabs cms-nav cms-control-nav" aria-label="Newsroom pages">
-    {pages.map(item => <Link key={item.key} href={item.href} aria-current={active === item.key ? 'page' : undefined}>
+    {pages.map(item => <Link key={item.key} href={item.href} aria-current={active === item.key ? 'page' : undefined}
+      prefetch={item.key === 'media' ? true : undefined}
+      onPointerEnter={item.key === 'media' && active !== 'media' ? prefetchMedia : undefined}
+      onFocus={item.key === 'media' && active !== 'media' ? prefetchMedia : undefined}>
       <item.icon size={17} aria-hidden="true" />{item.label}
     </Link>)}
   </nav>;

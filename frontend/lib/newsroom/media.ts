@@ -1,5 +1,7 @@
 import { cms, csrfHeaders, type Account } from '@/lib/cms';
 
+export const photoPagePath = (page: number) => `admin/media?page=${page}&size=24`;
+
 export type MediaAsset = {
   id: string;
   url: string;
