@@ -1,6 +1,7 @@
 import { BrandLogo } from '@/components/brand-logo';
 import { CookiePreferences } from '@/components/cookie-consent';
 import { NewsletterSection } from '@/components/newsletter-section';
+import { PwaInstall } from '@/components/pwa-install';
 import { PublicationChannelLink } from '@/components/publication-channel-link';
 import Link from 'next/link';
 import { brand } from '@/lib/brand';
@@ -99,6 +100,7 @@ export async function SiteFooter() {
           ))}
         </nav>
         <a href="#top">{copy(locale, 'ऊपर जाएँ', 'Back to top')}</a>
+        <PwaInstall locale={locale} />
         <CookiePreferences />
       </div>
     </footer>

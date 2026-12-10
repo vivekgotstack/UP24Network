@@ -1,4 +1,5 @@
 export const appIcons = {
+  favicon: '/icons/the-morning-express-48.png',
   standard: '/icons/the-morning-express-192.png',
   large: '/icons/the-morning-express-512.png',
   maskable: '/icons/the-morning-express-maskable.png',

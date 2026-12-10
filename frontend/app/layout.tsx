@@ -4,7 +4,6 @@ import { headers } from 'next/headers';
 import './globals.css';
 import { SiteFooter } from '@/components/site-footer';
 import { AppFrame } from '@/components/app-frame';
-import { PwaInstall } from '@/components/pwa-install';
 import { Providers } from '@/components/providers';
 import { ThemeBootstrap } from '@/components/theme-bootstrap';
 import { getReaderLocale } from '@/lib/reader-locale';
@@ -27,12 +26,12 @@ export const metadata: Metadata = {
   },
   openGraph: { siteName: brand.name, locale: 'hi_IN', type: 'website' },
   icons: {
-    icon: { url: appIcons.standard, type: 'image/png', sizes: '192x192' },
-    apple: appIcons.standard,
+    icon: { url: appIcons.favicon, type: 'image/png', sizes: '48x48' },
+    apple: { url: appIcons.apple, type: 'image/png', sizes: '180x180' },
   },
   robots: { index: indexable, follow: indexable },
 };
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: brand.themeColor };
+export const viewport: Viewport = { width: 'device-width', initialScale: 1 };
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   await connection();
   const [locale, requestHeaders] = await Promise.all([getReaderLocale(), headers()]);
@@ -46,7 +45,6 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
           <AppFrame locale={locale} footer={<SiteFooter />}>
             {children}
           </AppFrame>
-          <PwaInstall locale={locale} />
         </Providers>
       </body>
     </html>
