@@ -1,9 +1,12 @@
 # syntax=docker/dockerfile:1.7
 FROM maven:3.9-eclipse-temurin-21-alpine AS build
 WORKDIR /build
-COPY backend/pom.xml ./pom.xml
+COPY backend/pom.xml backend/maven-build-settings.xml ./
+ENV MAVEN_ARGS="-B -ntp -C -s /build/maven-build-settings.xml -Dmaven.test.skip=true"
+# Keep dependencies in a layer so the GitHub Actions cache can restore them.
+RUN mvn dependency:go-offline
 COPY backend/src/main ./src/main
-RUN --mount=type=cache,target=/root/.m2 mvn -B -q -DskipTests package
+RUN mvn package
 
 FROM eclipse-temurin:21-jre-alpine AS runtime
 RUN apk add --no-cache ffmpeg \
