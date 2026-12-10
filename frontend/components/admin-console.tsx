@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
@@ -25,10 +25,14 @@ export function AdminConsole({
   section = 'overview',
   articleId,
   workspace = 'admin',
+  airQuality,
+  rashifal,
 }: {
   section?: Section;
   articleId?: string;
   workspace?: 'admin' | 'staff';
+  airQuality?: ReactNode;
+  rashifal?: ReactNode;
 }) {
   const session = useSession(),
     router = useRouter(),
@@ -329,64 +333,70 @@ export function AdminConsole({
                 </div>
               )}
               <div className="dashboard-grid">
-                <section className="cms-card">
-                  <p className="eyebrow">PUBLICATION WORKFLOW</p>
-                  <h3>From draft to publication.</h3>
-                  <ol className="workflow-steps">
-                    <li>
-                      <span>01</span>
-                      <div>
-                        <strong>Create the draft</strong>
-                        <p>Write the headline, summary and report. Choose its section and media.</p>
-                      </div>
-                    </li>
-                    <li>
-                      <span>02</span>
-                      <div>
-                        <strong>Review the report</strong>
-                        <p>Open its private preview. Check facts, media and language.</p>
-                      </div>
-                    </li>
-                    <li>
-                      <span>03</span>
-                      <div>
-                        <strong>{workspace === 'staff' ? 'Submit for approval' : 'Publish'}</strong>
-                        <p>
-                          {workspace === 'staff'
-                            ? 'Add verification and rights evidence. Your requests enter one daily review batch for the administrator.'
-                            : 'Publish from the article desk. Mark urgent stories as breaking.'}
-                        </p>
-                      </div>
-                    </li>
-                  </ol>
-                  <Button asChild variant="outline">
-                    <Link href={`${basePath}/articles`}>Open article desk</Link>
-                  </Button>
-                </section>
-                <section className="cms-card">
-                  <p className="eyebrow">RECENT ACTIVITY</p>
-                  <h3>Recently updated reports</h3>
-                  <div className="recent-reports">
-                    {articles.slice(0, 5).map((item) => (
-                      <article key={item.id}>
-                        <span className="role-badge">{item.status.toLowerCase()}</span>
-                        <p lang={/[\u0900-\u097f]/u.test(item.article.title) ? 'hi' : 'en'}>
-                          <Link href={`${basePath}/articles/${item.id}/preview`}>
-                            {item.article.title}
-                          </Link>
-                        </p>
-                      </article>
-                    ))}
-                  </div>
-                  {!articles.length && (
-                    <p className="muted-note">Your article activity will appear here.</p>
-                  )}
-                  {user.role === 'ADMIN' && jobs.some((job) => job.failureCount > 0) && (
-                    <Link className="dashboard-alert" href="/admin/automations">
-                      An automation needs attention. Review its latest result.
-                    </Link>
-                  )}
-                </section>
+                <div className="grid min-w-0 content-start gap-5">
+                  <section className="cms-card">
+                    <p className="eyebrow">PUBLICATION WORKFLOW</p>
+                    <h3>From draft to publication.</h3>
+                    <ol className="workflow-steps">
+                      <li>
+                        <span>01</span>
+                        <div>
+                          <strong>Create the draft</strong>
+                          <p>Write the headline, summary and report. Choose its section and media.</p>
+                        </div>
+                      </li>
+                      <li>
+                        <span>02</span>
+                        <div>
+                          <strong>Review the report</strong>
+                          <p>Open its private preview. Check facts, media and language.</p>
+                        </div>
+                      </li>
+                      <li>
+                        <span>03</span>
+                        <div>
+                          <strong>{workspace === 'staff' ? 'Submit for approval' : 'Publish'}</strong>
+                          <p>
+                            {workspace === 'staff'
+                              ? 'Add verification and rights evidence. Your requests enter one daily review batch for the administrator.'
+                              : 'Publish from the article desk. Mark urgent stories as breaking.'}
+                          </p>
+                        </div>
+                      </li>
+                    </ol>
+                    <Button asChild variant="outline">
+                      <Link href={`${basePath}/articles`}>Open article desk</Link>
+                    </Button>
+                  </section>
+                  {rashifal}
+                </div>
+                <div className="grid min-w-0 content-start gap-5">
+                  <section className="cms-card">
+                    <p className="eyebrow">RECENT ACTIVITY</p>
+                    <h3>Recently updated reports</h3>
+                    <div className="recent-reports">
+                      {articles.slice(0, 5).map((item) => (
+                        <article key={item.id}>
+                          <span className="role-badge">{item.status.toLowerCase()}</span>
+                          <p lang={/[\u0900-\u097f]/u.test(item.article.title) ? 'hi' : 'en'}>
+                            <Link href={`${basePath}/articles/${item.id}/preview`}>
+                              {item.article.title}
+                            </Link>
+                          </p>
+                        </article>
+                      ))}
+                    </div>
+                    {!articles.length && (
+                      <p className="muted-note">Your article activity will appear here.</p>
+                    )}
+                    {user.role === 'ADMIN' && jobs.some((job) => job.failureCount > 0) && (
+                      <Link className="dashboard-alert" href="/admin/automations">
+                        An automation needs attention. Review its latest result.
+                      </Link>
+                    )}
+                  </section>
+                  {airQuality}
+                </div>
               </div>
             </>
           )}

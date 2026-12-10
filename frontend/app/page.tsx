@@ -6,9 +6,15 @@ import { redirect } from 'next/navigation';
 import { SiteHeader } from '@/components/site-header';
 import { StoryCard } from '@/components/story-card';
 import { getArticlePage } from '@/lib/articles';
-import { homeLeadScope, newsSections, sectionHref, sectionCategories, sectionTitle } from '@/lib/sections';
+import {
+  homeLeadScope,
+  newsSections,
+  sectionHref,
+  sectionCategories,
+  sectionTitle,
+} from '@/lib/sections';
 import { cities, cityTitle } from '@/lib/regions';
-import { RashifalSection } from '@/components/rashifal-section';
+import { RashifalCard } from '@/components/rashifal-section';
 import { AirQualityStrip } from '@/components/air-quality-strip';
 import { CricketScoreboard } from '@/components/cricket-scoreboard';
 import { TrendingReels } from '@/components/trending-reels';
@@ -35,7 +41,14 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { absolute: `${title} | ${brand.displayName}` },
     description,
     alternates: { canonical: '/' },
-    openGraph: { type: 'website', title, description, url: '/', siteName: brand.displayName, locale: locale === 'hi' ? 'hi_IN' : 'en_IN' },
+    openGraph: {
+      type: 'website',
+      title,
+      description,
+      url: '/',
+      siteName: brand.displayName,
+      locale: locale === 'hi' ? 'hi_IN' : 'en_IN',
+    },
   };
 }
 
@@ -57,9 +70,15 @@ export default async function Home({
     headers(),
   ]);
   const [lead, ...remaining] = written.items;
-  const recent = remaining.slice(0, 5);
-  const deskReports = remaining.slice(5);
-  const placed = new Set([...recent, ...(lead ? [lead] : [])].map(({ slug }) => slug));
+  const briefCount = Math.min(3, Math.floor(remaining.length / 2));
+  const recent = remaining.slice(0, briefCount);
+  const published = remaining.slice(briefCount, briefCount + 6);
+  const deskReports = remaining.slice(briefCount + published.length);
+  const placed = new Set(
+    written.items.slice(0, 1 + briefCount + published.length).map(({ slug }) => slug),
+  );
+  const showAirQuality = settings.showAirQuality !== false;
+  const showCricket = settings.showCricketScores !== false;
   const now = new Date();
   const date = new Intl.DateTimeFormat(locale === 'hi' ? 'hi-IN' : 'en-IN', {
     dateStyle: 'full',
@@ -69,7 +88,9 @@ export default async function Home({
   for (const section of newsSections) {
     if (section.parent || ['uttar-pradesh', 'videos', 'rashifal'].includes(section.slug)) continue;
     const categories = sectionCategories(section);
-    const reports = deskReports.filter(({ slug, category }) => !placed.has(slug) && categories.includes(category)).slice(0, 3);
+    const reports = deskReports
+      .filter(({ slug, category }) => !placed.has(slug) && categories.includes(category))
+      .slice(0, 3);
     if (reports.length < 2) continue;
     desks.push({ ...section, reports });
     for (const { slug } of reports) placed.add(slug);
@@ -81,8 +102,23 @@ export default async function Home({
   const schema = {
     '@context': 'https://schema.org',
     '@graph': [
-      { '@type': 'WebSite', '@id': `${home}#website`, url: home, name: brand.displayName, alternateName: brand.name, publisher: { '@id': publisher } },
-      { '@type': 'NewsMediaOrganization', '@id': publisher, url: home, name: brand.displayName, alternateName: brand.name, logo: new URL(brand.logoPath, home).href, sameAs: channels.length ? channels : undefined },
+      {
+        '@type': 'WebSite',
+        '@id': `${home}#website`,
+        url: home,
+        name: brand.displayName,
+        alternateName: brand.name,
+        publisher: { '@id': publisher },
+      },
+      {
+        '@type': 'NewsMediaOrganization',
+        '@id': publisher,
+        url: home,
+        name: brand.displayName,
+        alternateName: brand.name,
+        logo: new URL(brand.logoPath, home).href,
+        sameAs: channels.length ? channels : undefined,
+      },
     ],
   };
   return (
@@ -92,7 +128,14 @@ export default async function Home({
         <header className="edition-heading" id="stories">
           <h1>{copy(locale, 'आज की प्रमुख खबरें', 'Today’s Top Stories')}</h1>
           <div className="edition-heading-meta">
-            <time dateTime={new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeZone: 'Asia/Kolkata' }).format(now)}>{date}</time>
+            <time
+              dateTime={new Intl.DateTimeFormat('sv-SE', {
+                dateStyle: 'short',
+                timeZone: 'Asia/Kolkata',
+              }).format(now)}
+            >
+              {date}
+            </time>
             <WhatsAppFollowLink locale={locale} />
           </div>
         </header>
@@ -101,72 +144,125 @@ export default async function Home({
             <StoryCard article={lead} lead written />
           ) : (
             <section className="edition-empty">
-              <h2>{copy(locale, 'अभी कोई लिखित रिपोर्ट उपलब्ध नहीं है', 'Written reports will appear here as they’re published')}</h2>
-              <Link className="text-link" href="/latest">{copy(locale, 'ताज़ा खबरें देखें', 'Browse latest updates')}</Link>
+              <h2>
+                {copy(
+                  locale,
+                  'अभी कोई लिखित रिपोर्ट उपलब्ध नहीं है',
+                  'Written reports will appear here as they’re published',
+                )}
+              </h2>
+              <Link className="text-link" href="/latest">
+                {copy(locale, 'ताज़ा खबरें देखें', 'Browse latest updates')}
+              </Link>
             </section>
           )}
-          <div className="edition-rail">
-            {recent.length > 0 && (
-              <section className="edition-recent" aria-labelledby="recent-articles">
-                <div className="section-heading">
-                  <h2 id="recent-articles">{copy(locale, 'नई रिपोर्ट', 'Latest reports')}</h2>
-                  <Link href="/latest">{copy(locale, 'सभी अपडेट', 'All updates')}</Link>
-                </div>
-                {recent.map((article) => (
-                  <StoryCard key={article.slug} article={article} compact written headingLevel={3} />
-                ))}
-              </section>
-            )}
-            {settings.showAirQuality !== false && (
-              <Suspense fallback={null}><AirQualityStrip preferredCities={settings.homepageAirQualityCities ?? []} /></Suspense>
-            )}
-          </div>
-        </div>
-        <div className="edition-city-row">
-          <nav className="edition-cities" aria-label={copy(locale, 'उत्तर प्रदेश के शहर', 'Uttar Pradesh cities')}>
-            <strong>{copy(locale, 'शहरों की खबरें', 'City news')}</strong>
-            {cities.slice(0, 8).map((city) => (
-              <Link key={city.slug} href={`/city/${city.slug}`}>{cityTitle(city, locale)}</Link>
-            ))}
-            <Link className="edition-all-cities" href="/region/uttar-pradesh">{copy(locale, 'उत्तर प्रदेश की सभी खबरें', 'All UP coverage')} <span aria-hidden="true">→</span></Link>
-          </nav>
-          {settings.showRashifal && (
-            <Suspense fallback={null}><RashifalSection teaser /></Suspense>
-          )}
-        </div>
-        <div className="edition-secondary">
-          <div className="edition-desk-stack">
-            {desks.map((desk) => (
-              <section className="more-stories" key={desk.slug}>
-                <div className="section-heading">
-                  <h2>{sectionTitle(desk.name, locale)}</h2>
-                  <Link href={sectionHref(desk.name)}>{copy(locale, 'और पढ़ें', 'View section')}</Link>
-                </div>
-                <div className="story-grid">
-                  {desk.reports.map((article) => (
-                    <StoryCard key={article.slug} article={article} written headingLevel={3} />
+          {(recent.length > 0 || showAirQuality) && (
+            <div className="edition-rail">
+              {recent.length > 0 && (
+                <section className="edition-recent" aria-labelledby="recent-articles">
+                  <div className="section-heading">
+                    <h2 id="recent-articles">
+                      {copy(locale, 'सुर्खियों में', 'Also in the headlines')}
+                    </h2>
+                  </div>
+                  {recent.map((article) => (
+                    <StoryCard
+                      key={article.slug}
+                      article={article}
+                      compact
+                      written
+                      headingLevel={3}
+                    />
                   ))}
-                </div>
-              </section>
-            ))}
-            {settings.showVideo && (
-              <Suspense fallback={null}>
-                <OfficialYouTubeFeed
-                  locale={locale}
-                  publishedVideoIds={written.items.flatMap(({ slug, youtubeId }) =>
-                    placed.has(slug) && youtubeId ? [youtubeId] : [],
-                  )}
-                />
-              </Suspense>
-            )}
-            <Suspense fallback={null}><TrendingReels /></Suspense>
-          </div>
-          {settings.showCricketScores !== false && (
-            <div className="edition-cricket"><CricketScoreboard locale={locale} /></div>
+                </section>
+              )}
+              {showAirQuality && (
+                <Suspense fallback={null}>
+                  <AirQualityStrip
+                    locale={locale}
+                    preferredCities={settings.homepageAirQualityCities ?? []}
+                  />
+                </Suspense>
+              )}
+            </div>
           )}
         </div>
+        <nav
+          className="edition-cities"
+          aria-label={copy(locale, 'उत्तर प्रदेश के शहर', 'Uttar Pradesh cities')}
+        >
+          <strong>{copy(locale, 'शहरों की खबरें', 'City news')}</strong>
+          {cities.slice(0, 8).map((city) => (
+            <Link key={city.slug} href={`/city/${city.slug}`}>
+              {cityTitle(city, locale)}
+            </Link>
+          ))}
+          <Link className="edition-all-cities" href="/region/uttar-pradesh">
+            {copy(locale, 'उत्तर प्रदेश की सभी खबरें', 'All UP coverage')}{' '}
+            <span aria-hidden="true">→</span>
+          </Link>
+        </nav>
+        <div className="edition-secondary">
+          {published.length > 0 && (
+            <section className="edition-published" aria-labelledby="published-articles">
+              <div className="section-heading">
+                <h2 id="published-articles">
+                  {copy(locale, 'नई प्रकाशित खबरें', 'Latest published reports')}
+                </h2>
+                <Link href="/latest">
+                  {copy(locale, 'सभी खबरें', 'All reports')} <span aria-hidden="true">→</span>
+                </Link>
+              </div>
+              <div className="story-grid">
+                {published.map((article) => (
+                  <StoryCard key={article.slug} article={article} written headingLevel={3} />
+                ))}
+              </div>
+            </section>
+          )}
+          {(settings.showRashifal || showCricket) && (
+            <div className="edition-utilities">
+              {settings.showRashifal && (
+                <Suspense fallback={null}>
+                  <RashifalCard locale={locale} />
+                </Suspense>
+              )}
+              {showCricket && <CricketScoreboard locale={locale} />}
+            </div>
+          )}
+        </div>
+        {desks.map((desk) => (
+          <section className="more-stories" key={desk.slug}>
+            <div className="section-heading">
+              <h2>{sectionTitle(desk.name, locale)}</h2>
+              <Link href={sectionHref(desk.name)}>{copy(locale, 'और पढ़ें', 'View section')}</Link>
+            </div>
+            <div className="story-grid">
+              {desk.reports.map((article) => (
+                <StoryCard key={article.slug} article={article} written headingLevel={3} />
+              ))}
+            </div>
+          </section>
+        ))}
+        <Suspense fallback={null}>
+          <TrendingReels />
+        </Suspense>
+        {settings.showVideo && (
+          <Suspense fallback={null}>
+            <OfficialYouTubeFeed
+              locale={locale}
+              publishedVideoIds={written.items.flatMap(({ slug, youtubeId }) =>
+                placed.has(slug) && youtubeId ? [youtubeId] : [],
+              )}
+            />
+          </Suspense>
+        )}
       </main>
-      <script type="application/ld+json" nonce={requestHeaders.get('x-nonce') ?? undefined} dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, '\\u003c') }} />
+      <script
+        type="application/ld+json"
+        nonce={requestHeaders.get('x-nonce') ?? undefined}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, '\\u003c') }}
+      />
     </>
   );
 }

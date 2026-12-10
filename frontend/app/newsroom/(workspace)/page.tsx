@@ -1,4 +1,4 @@
-import { AdminConsole } from '@/components/admin-console';
+import { NewsroomOverview } from '@/components/newsroom/overview';
 export default function Page() {
-  return <AdminConsole workspace="staff" />;
+  return <NewsroomOverview workspace="staff" />;
 }

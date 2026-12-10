@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
-import { AdminConsole } from '@/components/admin-console';
+import { NewsroomOverview } from '@/components/newsroom/overview';
 export const metadata: Metadata = { title: 'Newsroom', robots: { index: false, follow: false } };
 export default function AdminPage() {
-  return <AdminConsole />;
+  return <NewsroomOverview workspace="admin" />;
 }
