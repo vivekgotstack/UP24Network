@@ -7,6 +7,7 @@
 @import './coverage.css';
 @import './admin-controls.css';
 @import './edition.css';
+@import '../public/brand/emblem.css';
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 @font-face {
   font-family: 'Noto Serif Devanagari';

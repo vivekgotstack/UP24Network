@@ -1,0 +1,47 @@
+@layer components {
+  :root {
+    --emblem-blend: multiply;
+    --emblem-filter: contrast(1.08);
+    --emblem-filter-dark: contrast(1.08) invert(1) hue-rotate(180deg) brightness(1.12);
+  }
+
+  :root[data-theme='dark'],
+  .brand-badge {
+    --emblem-blend: screen;
+    --emblem-filter: var(--emblem-filter-dark);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) {
+      --emblem-blend: screen;
+      --emblem-filter: var(--emblem-filter-dark);
+    }
+  }
+
+  @media print {
+    :root[data-theme] {
+      --emblem-blend: multiply;
+      --emblem-filter: contrast(1.08);
+    }
+  }
+
+  .brand-wordmark {
+    display: block;
+    flex: none;
+    width: var(--brand-logo-size, clamp(56px, 8vw, 96px));
+    max-width: 100%;
+    mix-blend-mode: var(--emblem-blend);
+  }
+
+  .brand-wordmark img {
+    display: block;
+    width: 100%;
+    height: auto;
+    clip-path: ellipse(47.5% 48% at 48.65% 50%);
+    filter: var(--emblem-filter);
+  }
+
+  .brand-badge .brand-wordmark {
+    width: 100%;
+  }
+}

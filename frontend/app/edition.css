@@ -1,47 +1,4 @@
 @layer components {
-  .brand-wordmark {
-    display: block;
-    width: min(100%, 300px);
-  }
-  .brand-wordmark img {
-    display: block;
-    width: 100%;
-    height: auto;
-    filter: var(--logo-filter, none);
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    @supports (mask-image: url("")) {
-      .brand-wordmark-shine {
-        position: relative;
-      }
-      .brand-wordmark-shine::after {
-        content: '';
-        position: absolute;
-        inset: 0;
-        pointer-events: none;
-        mask: var(--wordmark-mask) center / 100% 100% no-repeat;
-        background: linear-gradient(110deg, transparent 44%, #caddff90 49%, #ffffffb0 50%, transparent 56%)
-          no-repeat left center / 240% 100%;
-        animation: wordmark-shine 10s ease-out 0.6s infinite;
-      }
-      @keyframes wordmark-shine {
-        0% { background-position-x: 100%; }
-        16%, 100% { background-position-x: 0%; }
-      }
-    }
-  }
-  :root[data-theme='dark'] .brand-wordmark,
-  .brand-badge .brand-wordmark {
-    --logo-filter: invert(1);
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme]) .brand-wordmark {
-      --logo-filter: invert(1);
-    }
-  }
-  .brand-badge .brand-wordmark {
-    width: 100%;
-  }
   .edition-heading {
     display: flex;
     align-items: baseline;
@@ -293,17 +250,14 @@
   }
   .footer-masthead {
     display: grid;
-    justify-items: start;
-    gap: 12px;
-  }
-  .footer-masthead a {
-    width: min(100%, 300px);
-  }
-  .footer-masthead .brand-wordmark {
-    width: 100%;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(10px, 2vw, 18px);
+    min-width: 0;
   }
   .footer-masthead p {
     color: var(--muted);
+    overflow-wrap: anywhere;
   }
   @media (max-width: 760px) {
     .edition-grid {

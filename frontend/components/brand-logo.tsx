@@ -1,19 +1,13 @@
 import Image from 'next/image';
-import type { CSSProperties } from 'react';
 import { brand } from '@/lib/brand';
 
-const shineMask = { '--wordmark-mask': `url("${brand.logoPath}")` } as CSSProperties;
-
-export function BrandLogo({ eager = false, shine = false }: { eager?: boolean; shine?: boolean }) {
+export function BrandLogo({ eager = false }: { eager?: boolean }) {
   return (
-    <span
-      className={shine ? 'brand-wordmark brand-wordmark-shine' : 'brand-wordmark'}
-      style={shine ? shineMask : undefined}
-    >
+    <span className="brand-wordmark">
       <Image
         src={brand.logoPath}
-        width={1554}
-        height={462}
+        width={384}
+        height={384}
         alt=""
         unoptimized
         loading={eager ? 'eager' : 'lazy'}

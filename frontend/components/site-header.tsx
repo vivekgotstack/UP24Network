@@ -11,6 +11,7 @@ import { ThemeSwitcher } from '@/components/theme-switcher';
 import { copy, publicationTagline } from '@/lib/locale';
 import { getReaderLocale } from '@/lib/reader-locale';
 import { textLanguage } from '@/lib/language';
+import { brand } from '@/lib/brand';
 import styles from './site-preferences.module.css';
 
 export async function SiteHeader({
@@ -45,16 +46,13 @@ export async function SiteHeader({
         </div>
       </div>
       <header className={`compact-header ${compact ? 'compact-header-minimal' : ''}`}>
-        <div className="compact-identity">
-          <Link className="brand-lockup" href="/" aria-label={copy(locale, 'TheMorningExpress मुख्य पृष्ठ', 'TheMorningExpress home')}>
-            <BrandLogo eager shine />
-          </Link>
-          {tagline && (
-            <p className="compact-tagline" lang={textLanguage(tagline)}>
-              {tagline}
-            </p>
-          )}
-        </div>
+        <Link className="brand-lockup" href="/" aria-label={copy(locale, 'द मॉर्निंग एक्सप्रेस मुख्य पृष्ठ', 'The Morning Express home')}>
+          <BrandLogo eager />
+          <div className="compact-brand-copy">
+            <span className="compact-name">{copy(locale, 'द मॉर्निंग एक्सप्रेस', brand.displayName)}</span>
+            {tagline && <p className="compact-tagline" lang={textLanguage(tagline)}>{tagline}</p>}
+          </div>
+        </Link>
         <form action="/search" role="search" className="header-search">
           <label className="sr-only" htmlFor="header-query">
             {copy(locale, 'TheMorningExpress पर खोजें', 'Search TheMorningExpress')}
