@@ -611,7 +611,7 @@
     padding: 50px;
   }
   .auth-brand-panel .brand-badge {
-    width: min(100%, 245px);
+    width: min(100%, clamp(100px, 15vw, 148px));
     height: auto;
     margin-bottom: 32px;
   }
@@ -882,7 +882,6 @@
       padding: 28px;
     }
     .auth-brand-panel .brand-badge {
-      width: min(100%, 180px);
       margin-bottom: 20px;
     }
     .auth-brand-panel h1 {

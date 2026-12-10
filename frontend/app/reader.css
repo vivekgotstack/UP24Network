@@ -325,7 +325,7 @@
     color: white;
   }
   .media-placeholder .brand-badge {
-    width: min(62%, 190px);
+    width: min(42%, 112px);
   }
   .story-copy {
     padding-top: 18px;
@@ -1483,9 +1483,6 @@
     }
     .video-label {
       font-size: 9px;
-    }
-    .media-placeholder .brand-badge {
-      width: min(65%, 155px);
     }
     .empty-state {
       padding: 55px 10px;

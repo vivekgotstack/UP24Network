@@ -23,10 +23,6 @@
     align-items: center;
     gap: 12px;
   }
-  .cms-brand-link .brand-wordmark {
-    width: clamp(100px, 17vw, 165px);
-    flex: none;
-  }
   .cms-youtube-control {
     display: flex;
     align-items: center;
