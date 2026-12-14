@@ -3,7 +3,7 @@
 import { Tabs } from 'radix-ui';
 import { motion, useReducedMotion } from 'framer-motion';
 import type { HoroscopeEdition } from '@/lib/horoscope';
-import { luckyColourSwatch, zodiacFor, zodiacSigns } from '@/lib/zodiac';
+import { dailyLuckyDetails, zodiacFor, zodiacSigns } from '@/lib/zodiac';
 import { ZodiacArt } from '@/components/zodiac-art';
 import { copy, type SiteLocale } from '@/lib/locale';
 
@@ -15,9 +15,9 @@ export function RashifalReadings({
   locale?: SiteLocale;
 }) {
   const reducedMotion = useReducedMotion();
-  const readings = zodiacSigns.flatMap((zodiac) => {
+  const readings = zodiacSigns.flatMap((zodiac, index) => {
     const reading = edition.signs.find((sign) => sign.sign === zodiac.id);
-    return reading ? [reading] : [];
+    return reading ? [{ ...reading, lucky: dailyLuckyDetails(edition.date, index) }] : [];
   });
   const date = new Intl.DateTimeFormat(locale === 'hi' ? 'hi-IN' : 'en-IN', {
     dateStyle: 'long',
@@ -97,19 +97,19 @@ export function RashifalReadings({
                 <dl className="rashi-details">
                   <div>
                     <dt>{copy(locale, 'शुभ अंक', 'Lucky number')}</dt>
-                    <dd className="rashi-lucky-number">{sign.luckyNumber || '—'}</dd>
+                    <dd className="rashi-lucky-number">{sign.lucky?.number ?? '—'}</dd>
                   </div>
                   <div>
                     <dt>{copy(locale, 'शुभ रंग', 'Lucky colour')}</dt>
                     <dd>
-                      {luckyColourSwatch(sign.luckyColour) && (
+                      {sign.lucky && (
                         <span
                           className="rashi-colour-chip"
-                          style={{ backgroundColor: luckyColourSwatch(sign.luckyColour) }}
+                          style={{ backgroundColor: sign.lucky.colour.swatch }}
                           aria-hidden="true"
                         />
                       )}
-                      <span lang="hi">{sign.luckyColour || '—'}</span>
+                      <span lang={locale}>{sign.lucky?.colour[locale] ?? '—'}</span>
                     </dd>
                   </div>
                 </dl>
@@ -121,8 +121,8 @@ export function RashifalReadings({
       <p className="rashi-note">
         {copy(
           locale,
-          'ज्योतिष परंपरा पर आधारित सामान्य मार्गदर्शन।',
-          'General guidance from astrological tradition.',
+          'ज्योतिष परंपरा पर आधारित सामान्य मार्गदर्शन। दैनिक शुभ रंग और अंक संपादकीय सुझाव हैं।',
+          'General guidance from astrological tradition. The daily lucky colour and number are editorial suggestions.',
         )}
       </p>
     </section>

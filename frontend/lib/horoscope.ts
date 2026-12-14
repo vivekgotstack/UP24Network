@@ -4,8 +4,6 @@ export type DailyReading = {
   sign: string;
   name: string;
   reading: string;
-  luckyNumber: string;
-  luckyColour: string;
 };
 export type HoroscopeEdition = { date: string; fetchedAt: string; signs: DailyReading[] };
 
