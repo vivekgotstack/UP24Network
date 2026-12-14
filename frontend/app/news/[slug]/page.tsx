@@ -29,9 +29,20 @@ type Props = {
 };
 const deskBylines = new Set(['TheMorningExpress Editorial Team', 'TheMorningExpress Desk']);
 
+function decodeArticleSlug(segment: string): string | undefined {
+  try {
+    // Next can supply an encoded segment to the page and a decoded one to metadata.
+    const slug = decodeURIComponent(segment);
+    return /^[\p{L}\p{M}\p{N}_-]+$/u.test(slug) ? slug : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const slug = decodeArticleSlug((await params).slug);
   const [original, locale] = await Promise.all([
-    getArticle((await params).slug),
+    slug ? getArticle(slug) : undefined,
     getReaderLocale(),
   ]);
   if (!original) return { title: copy(locale, 'खबर नहीं मिली', 'Report not found') };
@@ -68,7 +79,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 export default async function ArticlePage({ params, searchParams }: Props) {
   const nonce = (await headers()).get('x-nonce') ?? undefined;
-  const slug = (await params).slug;
+  const slug = decodeArticleSlug((await params).slug);
+  if (!slug) notFound();
   const [original, all, locale] = await Promise.all([
     getArticle(slug),
     getArticles(),

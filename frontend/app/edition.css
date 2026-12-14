@@ -155,6 +155,10 @@
     gap: 20px;
     min-width: 0;
   }
+  .edition-utilities:only-child {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    align-items: start;
+  }
   .edition-published .story-headline {
     font-size: clamp(19px, 2vw, 25px);
   }
@@ -214,10 +218,6 @@
   @media (min-width: 901px) {
     .edition-secondary:has(> .edition-published):has(> .edition-utilities) {
       grid-template-columns: minmax(0, 1fr) minmax(245px, 26%);
-    }
-    .edition-utilities:only-child {
-      width: min(100%, 400px);
-      margin-inline-start: auto;
     }
   }
   .edition-empty {
