@@ -1,4 +1,80 @@
 @layer components {
+  .edition-ticker {
+    --ticker-surface: light-dark(#fff2ef, #302027);
+    --ticker-line: light-dark(#e8c4c4, #60424b);
+    --ticker-badge: light-dark(#8e2432, #ffb1b7);
+    --ticker-badge-text: light-dark(#fffdfa, #3f1720);
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) auto;
+    align-items: stretch;
+    margin-top: clamp(16px, 2vw, 24px);
+    border: 1px solid var(--ticker-line);
+    border-radius: 5px;
+    overflow: hidden;
+    background: var(--ticker-surface);
+    color: var(--ink);
+    font: 600 clamp(14px, 1.25vw, 16px)/1.5 var(--sans);
+  }
+  .edition-ticker + .edition-heading {
+    margin-top: clamp(18px, 2.4vw, 32px);
+  }
+  .edition-ticker-label {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: clamp(10px, 1.5vw, 18px);
+    background: var(--ticker-badge);
+    color: var(--ticker-badge-text);
+    font-weight: 700;
+  }
+  .edition-ticker-window {
+    display: grid;
+    align-items: center;
+    min-width: 0;
+    overflow: hidden;
+    padding-inline: clamp(10px, 1.3vw, 16px);
+  }
+  .edition-ticker-track {
+    display: flex;
+    width: max-content;
+    white-space: nowrap;
+  }
+  .edition-ticker-track bdi {
+    padding-inline-end: 40px;
+  }
+  .edition-ticker-track[data-moving='true'] {
+    animation: edition-ticker-scroll var(--ticker-duration) linear infinite;
+  }
+  .edition-ticker[data-paused='true'] .edition-ticker-track,
+  .edition-ticker-window:is(:hover, :focus-visible) .edition-ticker-track {
+    animation-play-state: paused;
+  }
+  .edition-ticker-control {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    border-inline-start: 1px solid var(--ticker-line);
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .edition-ticker :is(a, button):focus-visible {
+    outline-offset: -3px;
+  }
+  @keyframes edition-ticker-scroll {
+    to { transform: translateX(var(--ticker-distance)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .edition-ticker .edition-ticker-track {
+      width: auto;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      animation: none;
+    }
+    .edition-ticker-track bdi { padding: 0; }
+    .edition-ticker-track [aria-hidden='true'],
+    .edition-ticker-control { display: none; }
+    .edition-ticker-window { padding-block: 8px; }
+  }
   .edition-heading {
     display: flex;
     align-items: baseline;

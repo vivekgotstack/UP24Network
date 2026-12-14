@@ -11,8 +11,9 @@ import java.util.Optional;
 public interface Publication {
     record Settings(String tagline, boolean announcementEnabled, String announcement, String footerDescription,
                     boolean showRashifal, boolean showVideo, boolean showCricketScores, boolean showAirQuality,
-                    List<String> homepageAirQualityCities,
+                    List<String> homepageAirQualityCities, String breakingTicker,
                     String grievanceOfficerName, String grievanceEmail, long version, Instant updatedAt) {}
+    record BreakingTicker(@NotNull @Size(max=240) String text, @NotNull @PositiveOrZero Long version) {}
     record SettingsInput(@NotBlank @Size(max=160) String tagline, @NotNull Boolean announcementEnabled,
                          @NotNull @Size(max=400) String announcement, @NotNull @Size(max=600) String footerDescription,
                          @NotNull Boolean showRashifal, @NotNull Boolean showVideo,
@@ -38,6 +39,7 @@ public interface Publication {
                          @NotNull @PositiveOrZero Long version) {}
     Settings settings();
     Settings saveSettings(SettingsInput input);
+    BreakingTicker saveBreakingTicker(BreakingTicker input);
     List<Document> pages();
     List<PageLink> navigation();
     Optional<Document> page(String slug);

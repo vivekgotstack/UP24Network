@@ -5,7 +5,9 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { SiteHeader } from '@/components/site-header';
 import { StoryCard } from '@/components/story-card';
+import { BreakingNewsTicker } from '@/components/breaking-news-ticker';
 import { getArticlePage } from '@/lib/articles';
+import { localizeArticle } from '@/lib/article-locale';
 import {
   homeLeadScope,
   newsSections,
@@ -70,6 +72,8 @@ export default async function Home({
     headers(),
   ]);
   const [lead, ...remaining] = written.items;
+  const tickerOverride = settings.breakingTicker?.trim();
+  const tickerText = tickerOverride || (lead && localizeArticle(lead, locale).title);
   const briefCount = Math.min(3, Math.floor(remaining.length / 2));
   const recent = remaining.slice(0, briefCount);
   const published = remaining.slice(briefCount, briefCount + 6);
@@ -125,6 +129,13 @@ export default async function Home({
     <>
       <SiteHeader home />
       <main id="main-content" className="news-home">
+        {tickerText && (
+          <BreakingNewsTicker
+            text={tickerText}
+            articleHref={!tickerOverride && lead ? `/news/${encodeURIComponent(lead.slug)}` : undefined}
+            locale={locale}
+          />
+        )}
         <header className="edition-heading" id="stories">
           <h1>{copy(locale, 'आज की प्रमुख खबरें', 'Today’s Top Stories')}</h1>
           <div className="edition-heading-meta">

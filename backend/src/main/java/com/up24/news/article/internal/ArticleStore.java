@@ -72,6 +72,7 @@ class ArticleStore implements ArticleDesk {
         }
         if (query.videoOnly()) sql.append(" AND (NULLIF(video_url,'') IS NOT NULL OR NULLIF(youtube_id,'') IS NOT NULL)");
         if (query.writtenOnly()) sql.append(" AND ").append(WRITTEN_REPORTS);
+        if (query.breakingOnly()) sql.append(" AND breaking=TRUE");
         if (!query.search().isBlank()) {
             String[] words = query.search().toLowerCase(Locale.ROOT).split("\\s+");
             for (int index = 0; index < words.length; index++) {

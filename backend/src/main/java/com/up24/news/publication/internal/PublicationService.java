@@ -51,6 +51,15 @@ class PublicationService implements Publication {
             throw new PublicationException(CONFLICT,"Settings changed in another window. Reload before saving again.");
         return repository.settings();
     }
+    @Transactional @Override public BreakingTicker saveBreakingTicker(BreakingTicker input) {
+        validate(input);
+        if (input.text().indexOf('\0') >= 0)
+            throw new PublicationException(INVALID_INPUT,"Remove invalid characters from the ticker text.");
+        if (!repository.updateBreakingTicker(input,clock.instant()))
+            throw new PublicationException(CONFLICT,"The publication settings changed. Reload the ticker before saving again.");
+        var updated = repository.settings();
+        return new BreakingTicker(updated.breakingTicker(), updated.version());
+    }
     @Transactional @Override public Document savePage(String slug, DocumentInput input) {
         validate(input);
         if (repository.page(slug).isEmpty()) throw new PublicationException(NOT_FOUND,"Publication page not found.");

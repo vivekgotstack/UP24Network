@@ -7,6 +7,7 @@ import { Search, FileText, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ContinueStoryButton } from '@/components/newsroom/continue-story-button';
+import { BreakingTickerEditor } from '@/components/newsroom/breaking-ticker-editor';
 import { textLanguage } from '@/lib/language';
 import { homeLeadScope, sections } from '@/lib/sections';
 import { useNewsroomResource } from '@/lib/session';
@@ -159,6 +160,7 @@ export function ArticleWorkspace({
           )}
         </div>
       </div>
+      {!trashMode && (administrator || user.role === 'EDITOR') && <BreakingTickerEditor user={user} />}
       {trashMode && (
         <p className="cms-muted">
           Withdrawn reports stay off the public site. Trashed reports can be restored or permanently

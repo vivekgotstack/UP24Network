@@ -51,6 +51,7 @@ const endpoints: [RegExp, string[]][] = [
   [new RegExp(`^admin/articles/${UUID}/activity$`, 'i'), ['GET']],
   [new RegExp(`^admin/accounts/${UUID}/workflow$`, 'i'), ['GET', 'PUT']],
   [/^admin\/publication\/settings$/, ['GET', 'PUT']],
+  [/^admin\/publication\/breaking-ticker$/, ['GET', 'PUT']],
   [/^admin\/publication\/pages$/, ['GET']],
   [/^admin\/publication\/pages\/[a-z-]+$/, ['PUT']],
   [/^admin\/publication\/inbox$/, ['GET']],
@@ -188,7 +189,7 @@ async function proxy(request: NextRequest, context: Context) {
       ) {
         revalidateTag('articles', { expire: 0 });
       }
-      if (/^admin\/publication\/(settings|pages\/)/.test(path))
+      if (/^admin\/publication\/(settings|breaking-ticker|pages\/)/.test(path))
         revalidateTag('publication', { expire: 0 });
     }
     const result = new NextResponse(response.body, { status: response.status });

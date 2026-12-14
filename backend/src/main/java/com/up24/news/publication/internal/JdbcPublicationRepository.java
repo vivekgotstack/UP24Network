@@ -32,13 +32,17 @@ class JdbcPublicationRepository implements PublicationRepository {
         } catch (JsonProcessingException exception) { throw new SQLException("Invalid stored publication document",exception); }
     }
     @Override public Settings settings() {
-        return jdbc.queryForObject("SELECT content,version,updated_at FROM publication_settings WHERE id=1", (row,index) -> {
+        return jdbc.queryForObject("""
+                SELECT content - 'breakingTicker' AS content, COALESCE(content->>'breakingTicker','') AS breaking_ticker,
+                       version,updated_at FROM publication_settings WHERE id=1
+                """, (row,index) -> {
             try {
                 var input=json.readValue(row.getString("content"),SettingsInput.class);
                 return new Settings(input.tagline(),input.announcementEnabled(),input.announcement(),input.footerDescription(),
                         input.showRashifal(),input.showVideo(),!Boolean.FALSE.equals(input.showCricketScores()),
                         !Boolean.FALSE.equals(input.showAirQuality()),
                         input.homepageAirQualityCities() == null ? List.of() : input.homepageAirQualityCities(),
+                        row.getString("breaking_ticker"),
                         input.grievanceOfficerName(),input.grievanceEmail(),
                         row.getLong("version"),row.getTimestamp("updated_at").toInstant());
             } catch (JsonProcessingException exception) { throw new SQLException("Invalid stored publication settings",exception); }
@@ -57,6 +61,12 @@ class JdbcPublicationRepository implements PublicationRepository {
     @Override public boolean updateSettings(SettingsInput input, Instant now) {
         return jdbc.update("UPDATE publication_settings SET content=content || ?::jsonb,version=version+1,updated_at=? WHERE id=1 AND version=?",
                 content(input),Timestamp.from(now),input.version())==1;
+    }
+    @Override public boolean updateBreakingTicker(BreakingTicker input, Instant now) {
+        return jdbc.update("""
+                UPDATE publication_settings SET content=content || jsonb_build_object('breakingTicker', CAST(? AS text)),
+                    version=version+1,updated_at=? WHERE id=1 AND version=?
+                """, input.text().strip(), Timestamp.from(now), input.version())==1;
     }
     @Override public boolean updatePage(String slug, DocumentInput input, Instant now) {
         return jdbc.update("UPDATE publication_page SET content=?::jsonb,version=version+1,updated_at=? WHERE slug=? AND version=?",

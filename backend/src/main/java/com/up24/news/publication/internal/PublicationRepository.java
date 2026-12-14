@@ -11,6 +11,7 @@ interface PublicationRepository {
     List<Document> pages();
     List<PageLink> navigation();
     boolean updateSettings(SettingsInput input, Instant now);
+    boolean updateBreakingTicker(BreakingTicker input, Instant now);
     boolean updatePage(String slug, DocumentInput input, Instant now);
     void seedSettings(SettingsInput input, Instant now);
     void seedPage(String slug, DocumentInput input, Instant now);

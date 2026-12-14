@@ -39,6 +39,8 @@ class ArticleDiscoveryTest {
                     """, UUID.randomUUID(), key + "-" + state, "Unpublished report", key, state,
                     state.equals("DRAFT") ? Timestamp.from(start) : Timestamp.from(Instant.now().plusSeconds(86400)));
         }
+        jdbc.update("UPDATE article_record SET breaking=TRUE WHERE slug IN (?,?,?)",
+                key + "-104", key + "-DRAFT", key + "-PUBLISHED");
         mvc.perform(get("/api/articles/browse").param("category", key).param("region", "uttar-pradesh").param("page", "9"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(105))
                 .andExpect(jsonPath("$.pages").value(9)).andExpect(jsonPath("$.items.length()").value(9))
@@ -50,6 +52,9 @@ class ArticleDiscoveryTest {
                 .andExpect(jsonPath("$.items[0].slug").value(key + "-103"));
         mvc.perform(get("/api/articles/browse").param("category", key).param("region", "bihar"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0));
+        mvc.perform(get("/api/articles/browse").param("category", key).param("breakingOnly", "true"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].slug").value(key + "-104"));
         mvc.perform(get("/api/articles/browse").param("category", key).param("city", "lucknow", "लखनऊ")
                         .param("q", "साझा 100%__").param("videoOnly", "true").param("page", "999"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1))

@@ -18,6 +18,7 @@ export type PublicationSettings = {
   showCricketScores: boolean;
   showAirQuality: boolean;
   homepageAirQualityCities: string[];
+  breakingTicker?: string;
   grievanceOfficerName?: string | null;
   grievanceEmail?: string | null;
   version: number;

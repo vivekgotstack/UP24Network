@@ -5,10 +5,11 @@ import java.util.Locale;
 
 /** Bounded public discovery criteria, independent of HTTP and persistence. */
 public record ArticleQuery(List<String> categories, List<String> cities, String region, String search,
-                           boolean videoOnly, boolean writtenOnly, int page, int size, String leadSection) {
+                           boolean videoOnly, boolean writtenOnly, int page, int size, String leadSection,
+                           boolean breakingOnly) {
     public ArticleQuery(List<String> categories, List<String> cities, String region, String search,
                         boolean videoOnly, boolean writtenOnly, int page, int size) {
-        this(categories, cities, region, search, videoOnly, writtenOnly, page, size, null);
+        this(categories, cities, region, search, videoOnly, writtenOnly, page, size, null, false);
     }
 
     public ArticleQuery {

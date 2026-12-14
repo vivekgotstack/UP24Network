@@ -58,6 +58,27 @@ class EditorialWorkflowTest {
     private org.springframework.test.web.servlet.request.RequestPostProcessor verified(String email) {
         return com.up24.news.support.VerifiedLogin.verified(accounts.find(email).orElseThrow(),jdbc,java.time.Instant.now());
     }
+    @Test void verifiedEditorsCanSetAndClearTheBreakingTicker() throws Exception {
+        String endpoint = "/api/admin/publication/breaking-ticker";
+        long version = jdbc.queryForObject("SELECT version FROM publication_settings WHERE id=1", Long.class);
+        String update = json.writeValueAsString(Map.of("text", "  नई सूचना  ", "version", version));
+        mvc.perform(put(endpoint).with(user(reporter.email())).with(verified(reporter.email())).with(csrf())
+                        .contentType("application/json").content(update))
+                .andExpect(status().isForbidden());
+        mvc.perform(put(endpoint).with(user(editor.email())).with(verified(editor.email())).with(csrf())
+                        .contentType("application/json").content(update))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.text").value("नई सूचना"));
+        mvc.perform(get("/api/publication/settings"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.breakingTicker").value("नई सूचना"));
+        mvc.perform(put(endpoint).with(user(editor.email())).with(verified(editor.email())).with(csrf())
+                        .contentType("application/json").content(update))
+                .andExpect(status().isConflict());
+        mvc.perform(put(endpoint).with(user(editor.email())).with(verified(editor.email())).with(csrf())
+                        .contentType("application/json")
+                        .content(json.writeValueAsString(Map.of("text", "", "version", version + 1))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.text").value(""));
+    }
+
     private ArticleDesk.Input input(String slug, String title, Long version) {
         return new ArticleDesk.Input(title,slug,STANDFIRST,"Uttar Pradesh","Lucknow",
                 "/images/newsroom.jpg","UP24Network newsroom",null,null,REPORT,version,

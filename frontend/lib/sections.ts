@@ -9,7 +9,16 @@ export type NewsSection = {
   englishDescription?: string;
   parent?: string;
 };
+export const breakingNewsSection = {
+  slug: 'breaking-news',
+  name: 'Breaking News',
+  title: 'ब्रेकिंग न्यूज़',
+  description: 'बड़ी घटनाओं और ज़रूरी खबरों की ताज़ा रिपोर्ट।',
+  englishDescription: 'Urgent reports and major developments from The Morning Express.',
+} satisfies NewsSection;
+
 export const newsSections: readonly NewsSection[] = [
+  breakingNewsSection,
   {
     slug: 'uttar-pradesh',
     name: 'Uttar Pradesh',
@@ -254,7 +263,7 @@ export const sectionGroups = [
   {
     title: 'देश और समाज',
     englishTitle: 'News and society',
-    slugs: ['uttar-pradesh', 'india', 'politics', 'world', 'crime', 'explainers', 'opinion'],
+    slugs: ['breaking-news', 'uttar-pradesh', 'india', 'politics', 'world', 'crime', 'explainers', 'opinion'],
   },
   {
     title: 'काम और प्रगति',
@@ -309,7 +318,7 @@ export function sectionCategories(section: NewsSection): string[] {
   ];
 }
 
-export const sections = newsSections.map((section) => section.name);
+export const sections = newsSections.filter((section) => section !== breakingNewsSection).map((section) => section.name);
 export const homeLeadScope = '@home';
 export function sectionHref(name: string) {
   const section = newsSections.find((section) => section.name === name);

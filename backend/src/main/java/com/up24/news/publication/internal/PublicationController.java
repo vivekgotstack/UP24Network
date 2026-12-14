@@ -22,6 +22,15 @@ class PublicationController {
     Publication.Settings adminSettings() { return publication.settings(); }
     @PutMapping("/api/admin/publication/settings") @PreAuthorize("@access.hasAny('ADMIN')")
     Publication.Settings settings(@Valid @RequestBody Publication.SettingsInput input) { return publication.saveSettings(input); }
+    @GetMapping("/api/admin/publication/breaking-ticker") @PreAuthorize("@access.hasAny('ADMIN','EDITOR')")
+    Publication.BreakingTicker breakingTicker() {
+        var settings = publication.settings();
+        return new Publication.BreakingTicker(settings.breakingTicker(), settings.version());
+    }
+    @PutMapping("/api/admin/publication/breaking-ticker") @PreAuthorize("@access.hasAny('ADMIN','EDITOR')")
+    Publication.BreakingTicker breakingTicker(@Valid @RequestBody Publication.BreakingTicker input) {
+        return publication.saveBreakingTicker(input);
+    }
     @PutMapping("/api/admin/publication/pages/{slug}") @PreAuthorize("@access.hasAny('ADMIN')")
     Publication.Document page(@PathVariable String slug, @Valid @RequestBody Publication.DocumentInput input) { return publication.savePage(slug,input); }
 }

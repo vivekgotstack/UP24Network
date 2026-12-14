@@ -9,6 +9,7 @@ import { CoverageRail } from '@/components/coverage-rail';
 import { RashifalSection } from '@/components/rashifal-section';
 import { getArticlePage } from '@/lib/articles';
 import {
+  breakingNewsSection,
   newsSections,
   sectionCategories,
   sectionDescription,
@@ -42,8 +43,9 @@ export default async function SectionPage({ params, searchParams }: Props) {
     section.name === 'Rashifal'
       ? null
       : await getArticlePage({
-          categories: sectionCategories(section),
-          leadSection: section.name,
+          ...(section === breakingNewsSection
+            ? { breakingOnly: true }
+            : { categories: sectionCategories(section), leadSection: section.name }),
           page: filters.page,
         });
   const children = newsSections.filter((item) => item.parent === (section.parent ?? section.slug));
