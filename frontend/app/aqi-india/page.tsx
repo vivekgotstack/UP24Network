@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { AirQualityCityPicker } from '@/components/air-quality-city-picker';
 import { SiteHeader } from '@/components/site-header';
 import { getAirQuality } from '@/lib/air-quality-api';
-import { aqiLocation } from '@/lib/air-quality-labels';
+import { aqiLocation, airQualitySource } from '@/lib/air-quality-labels';
 import { copy } from '@/lib/locale';
 import { getReaderLocale } from '@/lib/reader-locale';
 import styles from '@/components/air-quality.module.css';
@@ -31,7 +31,10 @@ export default async function AirQualityPage({
     getReaderLocale(),
   ]);
   const initialCity =
-    cities.find(({ key }) => key === params.city) ?? cities.find(({ observedAt }) => observedAt !== null);
+    cities.find(({ key }) => key === params.city) ??
+    cities.find(({ aqi, stale }) => aqi != null && !stale) ??
+    cities.find(({ aqi }) => aqi != null) ??
+    cities[0];
   return (
     <>
       <SiteHeader compact />
@@ -41,19 +44,18 @@ export default async function AirQualityPage({
           <p>
             {copy(
               locale,
-              'चुने हुए शहरों के निगरानी केंद्रों की CPCB रीडिंग देखें।',
-              'Browse CPCB monitoring station readings for selected cities.',
+              'भारत के चुने हुए शहरों की वायु गुणवत्ता US AQI पैमाने पर देखें। रीडिंग निगरानी केंद्रों या मॉडल के अनुमानों पर आधारित हैं।',
+              'See air quality for selected Indian cities on the US AQI scale. Readings use ground stations or model estimates.',
             )}
           </p>
-          <a className={styles.source} href="https://data.gov.in/resource/real-time-air-quality-index-various-locations">
-            {copy(locale, 'data.gov.in पर CPCB के आँकड़े', 'CPCB data on data.gov.in')}
+          <a className={styles.source} href={airQualitySource}>
+            {copy(locale, 'डेटा स्रोत: AirLive', 'Data source: AirLive')}
           </a>
         </header>
         {initialCity ? (
           <AirQualityCityPicker
             key={initialCity.key}
             cities={cities.map((city) => aqiLocation(city, locale))}
-            asOf={Date.now()}
             initialCity={initialCity.key}
             locale={locale}
           />

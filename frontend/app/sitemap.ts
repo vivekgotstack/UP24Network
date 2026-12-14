@@ -8,7 +8,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (process.env.SITE_INDEXABLE !== 'true') return [];
   const origin = process.env.SITE_URL!;
   if (!origin) throw new Error('Set SITE_URL before enabling search indexing.');
-  const hasAirQuality = (await getAirQuality()).length > 0;
+  const hasAirQuality = (await getAirQuality()).some(({ aqi }) => aqi != null);
   return [
     ...[
       '',

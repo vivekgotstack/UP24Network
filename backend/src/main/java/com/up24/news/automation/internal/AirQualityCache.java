@@ -15,8 +15,8 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 @Component
-class CpcbAirQualityCache {
-    private static final List<String> KEYS = List.of("up24:{cpcb-air-quality}:v1", "up24:{cpcb-air-quality}:v1:generation");
+class AirQualityCache {
+    private static final List<String> KEYS = List.of("up24:{airlive-air-quality}:v1", "up24:{airlive-air-quality}:v1:generation");
     private static final TypeReference<List<AirQualityReadings.Snapshot>> SNAPSHOTS = new TypeReference<>() {};
     private static final RedisScript<Long> STORE = RedisScript.of("""
             if (redis.call('GET', KEYS[2]) or '') == ARGV[1] then
@@ -34,8 +34,8 @@ class CpcbAirQualityCache {
     private final ObjectMapper json;
     private final boolean enabled;
 
-    CpcbAirQualityCache(StringRedisTemplate redis, ObjectMapper json,
-                       @Value("${up24.cache.redis-feed-enabled:false}") boolean enabled) {
+    AirQualityCache(StringRedisTemplate redis, ObjectMapper json,
+                    @Value("${up24.cache.redis-feed-enabled:false}") boolean enabled) {
         this.redis = redis;
         this.json = json;
         this.enabled = enabled;

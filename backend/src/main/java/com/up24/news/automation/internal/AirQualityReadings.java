@@ -1,6 +1,6 @@
 package com.up24.news.automation.internal;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.core.io.ClassPathResource;
@@ -11,8 +11,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 import java.io.IOException;
 import java.math.BigDecimal;
-import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
@@ -20,21 +20,23 @@ import java.util.Map;
 
 @Repository
 class AirQualityReadings {
-    record Location(String key, String state, String city, String sourceState, List<String> sourceCities, boolean featured) {}
-    record Station(String name, Instant observedAt, Map<String, BigDecimal> reportedAverages) {}
-    record Snapshot(String key, Instant observedAt, List<Station> stations) {}
-    record City(String key, String state, String city, boolean featured, Integer aqi, Instant observedAt,
-                boolean stale, List<Station> stations) {}
-    private static final TypeReference<List<Station>> STATIONS = new TypeReference<>() {};
+    static final Duration MAX_AGE = Duration.ofHours(24);
+    private static final Duration STALE_AFTER = Duration.ofHours(3);
+    record Location(String key, String state, String city, String englishCity, boolean featured) {}
+    enum Method { GROUND_STATIONS, ATMOSPHERIC_MODEL }
+    record Snapshot(String key, Instant updatedAt, int aqi, BigDecimal pm25, Method method) {}
+    record City(String key, String state, String city, String englishCity, boolean featured, Integer aqi,
+                BigDecimal pm25, Method method, Instant observedAt, boolean stale) {
+        // The previous reader image expects this field during a frontend/backend rollout.
+        @JsonGetter("stations") public List<Object> stations() { return List.of(); }
+    }
 
     private final JdbcTemplate jdbc;
-    private final ObjectMapper json;
-    private final CpcbAirQualityCache cache;
+    private final AirQualityCache cache;
     private final List<Location> locations;
 
-    AirQualityReadings(JdbcTemplate jdbc, ObjectMapper json, CpcbAirQualityCache cache) throws IOException {
+    AirQualityReadings(JdbcTemplate jdbc, ObjectMapper json, AirQualityCache cache) throws IOException {
         this.jdbc = jdbc;
-        this.json = json;
         this.cache = cache;
         try (var resource = new ClassPathResource("automation/air-quality-locations.json").getInputStream()) {
             locations = List.copyOf(json.readValue(resource, new TypeReference<List<Location>>() {}));
@@ -46,50 +48,43 @@ class AirQualityReadings {
     List<City> latest(Instant now) {
         if (!Boolean.TRUE.equals(jdbc.queryForObject(
                 "SELECT EXISTS(SELECT 1 FROM automation_job WHERE job_key = 'aqi' AND enabled)", Boolean.class))) return List.of();
-        Instant oldest = now.minus(CpcbAirQualitySource.MAX_AGE);
-        Instant freshSince = now.minus(CpcbAirQualitySource.STALE_AFTER);
-        var stationsByCity = new HashMap<String, List<Station>>();
+        Instant oldest = now.minus(MAX_AGE);
+        Instant freshSince = now.minus(STALE_AFTER);
+        Map<String, Snapshot> byCity = new HashMap<>();
         for (var snapshot : cache.read(this::load)) {
-            if (snapshot.observedAt().isBefore(oldest)) continue;
-            var stations = snapshot.stations().stream().filter(station -> !station.observedAt().isBefore(oldest)).toList();
-            if (!stations.isEmpty()) stationsByCity.put(snapshot.key(), stations);
+            if (!snapshot.updatedAt().isBefore(oldest)) byCity.put(snapshot.key(), snapshot);
         }
-        if (stationsByCity.isEmpty()) return List.of();
         return locations.stream().map(location -> {
-            var stations = stationsByCity.getOrDefault(location.key(), List.of());
-            Instant observed = stations.stream().map(Station::observedAt).max(Instant::compareTo).orElse(null);
-            // The source does not provide enough metadata to derive or certify an Indian AQI.
-            return new City(location.key(), location.state(), location.city(), location.featured(), null, observed,
-                    observed != null && !observed.isAfter(freshSince), stations);
+            var reading = byCity.get(location.key());
+            return reading == null
+                    ? new City(location.key(), location.state(), location.city(), location.englishCity(), location.featured(),
+                        null, null, null, null, false)
+                    : new City(location.key(), location.state(), location.city(), location.englishCity(), location.featured(),
+                        reading.aqi(), reading.pm25(), reading.method(), reading.updatedAt(), !reading.updatedAt().isAfter(freshSince));
         }).toList();
     }
 
     private List<Snapshot> load() {
-        return jdbc.query("SELECT location_key, observed_at, stations FROM air_quality_reading", (row, index) -> {
-            try {
-                return new Snapshot(row.getString(1), row.getTimestamp(2).toInstant(), json.readValue(row.getString(3), STATIONS));
-            } catch (JsonProcessingException failure) {
-                throw new SQLException("Invalid stored CPCB station snapshot.", failure);
-            }
-        });
+        return jdbc.query("SELECT location_key, updated_at, aqi, pm25, method FROM air_quality_reading", (row, index) ->
+                new Snapshot(row.getString(1), row.getTimestamp(2).toInstant(), row.getInt(3),
+                        row.getBigDecimal(4), Method.valueOf(row.getString(5))));
     }
 
     int save(List<Snapshot> readings) {
         if (readings.isEmpty()) return 0;
         var changes = jdbc.batchUpdate("""
-                INSERT INTO air_quality_reading (location_key, observed_at, stations) VALUES (?,?,CAST(? AS jsonb))
-                ON CONFLICT (location_key) DO UPDATE SET observed_at=excluded.observed_at, stations=excluded.stations
-                WHERE excluded.observed_at >= air_quality_reading.observed_at
-                  AND (excluded.observed_at, excluded.stations) IS DISTINCT FROM
-                      (air_quality_reading.observed_at, air_quality_reading.stations)
+                INSERT INTO air_quality_reading (location_key, updated_at, aqi, pm25, method) VALUES (?,?,?,?,?)
+                ON CONFLICT (location_key) DO UPDATE
+                SET updated_at=excluded.updated_at, aqi=excluded.aqi, pm25=excluded.pm25, method=excluded.method
+                WHERE excluded.updated_at >= air_quality_reading.updated_at
+                  AND (excluded.updated_at, excluded.aqi, excluded.pm25, excluded.method) IS DISTINCT FROM
+                      (air_quality_reading.updated_at, air_quality_reading.aqi, air_quality_reading.pm25, air_quality_reading.method)
                 """, readings, readings.size(), (statement, reading) -> {
             statement.setString(1, reading.key());
-            statement.setTimestamp(2, Timestamp.from(reading.observedAt()));
-            try {
-                statement.setString(3, json.writeValueAsString(reading.stations()));
-            } catch (JsonProcessingException failure) {
-                throw new SQLException("Cannot encode CPCB station snapshot.", failure);
-            }
+            statement.setTimestamp(2, Timestamp.from(reading.updatedAt()));
+            statement.setInt(3, reading.aqi());
+            statement.setBigDecimal(4, reading.pm25());
+            statement.setString(5, reading.method().name());
         });
         int changed = (int) java.util.Arrays.stream(changes).flatMapToInt(java.util.Arrays::stream).filter(count -> count != 0).count();
         if (changed > 0) {

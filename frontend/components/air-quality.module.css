@@ -1,4 +1,3 @@
-.scale,
 .time,
 .unavailable {
   color: var(--muted);
@@ -36,6 +35,9 @@
   gap: 6px 8px;
   font-size: 13px;
 }
+.reading .time {
+  flex-basis: 100%;
+}
 .range {
   display: inline-block;
   width: fit-content;
@@ -50,23 +52,23 @@
   --band-ink: var(--positive-ink);
   --band-bg: var(--positive-surface);
 }
-.satisfactory {
-  --band-ink: light-dark(#33521a, #c2e6a2);
-  --band-bg: light-dark(#e0efce, #2d3f24);
-}
 .moderate {
   --band-ink: light-dark(#5d4800, #ffe080);
   --band-bg: light-dark(#fff1b5, #3e340f);
 }
-.poor {
+.sensitive {
   --band-ink: light-dark(#783500, #ffc599);
   --band-bg: light-dark(#faddc2, #452d20);
 }
-.veryPoor {
+.unhealthy {
   --band-ink: var(--danger-ink);
   --band-bg: var(--danger-surface);
 }
-.severe {
+.veryUnhealthy {
+  --band-ink: light-dark(#513570, #e0c6fb);
+  --band-bg: light-dark(#eee5f7, #38274e);
+}
+.hazardous {
   --band-ink: light-dark(#632538, #f5b8cd);
   --band-bg: light-dark(#efdae1, #432638);
 }
@@ -74,40 +76,22 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.stations {
+.details {
   display: grid;
-  gap: 10px;
-  margin-block: 24px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  gap: 12px;
+  margin-block: 16px 24px;
 }
-.stations h2 {
-  font: 700 21px/1.4 var(--serif);
-}
-.station {
+.details div {
   padding: 10px 14px;
   border: 1px solid var(--line);
   background: var(--surface);
 }
-.station summary {
-  cursor: pointer;
-}
-.station summary .time {
-  display: block;
-}
-.pollutants {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(82px, 1fr));
-  gap: 8px;
-  margin-top: 12px;
-}
-.pollutants div {
-  padding: 6px 8px;
-  background: var(--paper);
-}
-.pollutants dt {
+.details dt {
   color: var(--muted);
   font-size: 13px;
 }
-.pollutants dd {
+.details dd {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }

@@ -29,7 +29,6 @@ Put production secrets in **`backend/.env`** using unquoted `KEY=value` lines. O
 | `UP24_MEDIA_CDN_URL` | CloudFront HTTPS origin with no path |
 | `UP24_MEDIA_CLOUDFRONT_DISTRIBUTION_ID` | CloudFront distribution ID for the media CDN. Required to finish S3 public-media deletions |
 | `ASTROLOGICS_API_KEY` | Optional key for daily Rashifal |
-| `CPCB_API_KEY` | Optional data.gov.in key for CPCB monitoring station readings |
 | `NEWSLETTER_LIST_ID`, `NEWSLETTER_DOI_TEMPLATE_ID` | Optional Brevo double opt-in list and template IDs |
 | `YOUTUBE_API_KEY` | Optional YouTube Data API key. The feed also supports RSS |
 
@@ -99,20 +98,17 @@ The env files, credentials, signing keys, and generated `.local` files are ignor
 
 The homepage uses SportScore's free editorial cricket widget. It updates automatically and requires no account or API key. Admin → Site settings controls visibility, and readers can allow it through Cookie settings.
 
-### CPCB air quality
+### Air quality
 
-Set `CPCB_API_KEY` in `backend/.env`, prepare and deploy, then enable **CPCB air quality**
-under **Admin → Automations**. Select **Run now** for the first refresh. The homepage card
-has its own toggle under **Admin → Site settings → Front-page sections**, alongside live cricket
-scores and Daily Rashifal. Choose up to two cities in display order, or leave both slots empty
-to use available readings automatically. Each scheduled run
-paginates the data.gov.in resource and matches observations to the configured cities and states.
-PostgreSQL holds the station snapshots and the deployment’s Redis cache serves repeat reads.
-The site labels observations as previous readings after three hours and hides them after 24 hours.
+The **AirLive air quality** job uses the [free, keyless AirLive API](https://airlive.tracsa.co.in/developers).
+Deploy the backend and frontend images from the same commit. The backend migration schedules
+the first refresh automatically. Status and manual refreshes are available under **Admin → Automations**.
+The homepage toggle and two optional city selections remain under **Admin → Site settings → Front-page sections**.
 
-The feed’s pollutant averages lack verified units, averaging windows, and completeness data. The
-site displays them as source-reported values and leaves National AQI unavailable. CPCB’s National
-AQI method requires validated pollutant sub-indices, including PM₂.₅ or PM₁₀. [CPCB methodology](https://www.cpcb.nic.in/displaypdf.php?id=bmF0aW9uYWwtYWlyLXF1YWxpdHktaW5kZXgvSG93X0FRSV9DYWxjdWxhdGVkLnBkZg%3D%3D)
+City readings use the US AQI scale and identify ground-station readings and atmospheric model estimates.
+The backend caches the upstream result for at least five minutes, saves usable readings in PostgreSQL,
+and uses Redis for repeated public reads. Readings are marked as previous after three hours and
+expire after 24 hours.
 
 ### Homepage YouTube feed
 

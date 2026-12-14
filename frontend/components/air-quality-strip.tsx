@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { getAirQuality } from '@/lib/air-quality-api';
 import { AirQualityReading } from '@/components/air-quality-reading';
-import { aqiLocation } from '@/lib/air-quality-labels';
+import { aqiLocation, airQualitySource } from '@/lib/air-quality-labels';
 import { copy, type SiteLocale } from '@/lib/locale';
 import styles from './air-quality.module.css';
 
@@ -14,12 +14,12 @@ export async function AirQualityStrip({
   locale: SiteLocale;
   headingLevel?: 2 | 3;
 }) {
-  const readings = await getAirQuality();
+  const readings = (await getAirQuality()).filter((city) => city.aqi != null && city.observedAt);
+  const preferred = preferredCities.flatMap((key) => readings.filter((city) => city.key === key));
   const cities =
-    preferredCities.length > 0
-      ? preferredCities.flatMap((key) => readings.filter((city) => city.key === key))
+    preferred.length > 0
+      ? preferred
       : readings
-          .filter((city) => city.observedAt !== null)
           .sort(
             (a, b) => Number(a.stale) - Number(b.stale) || Number(b.featured) - Number(a.featured),
           )
@@ -35,7 +35,12 @@ export async function AirQualityStrip({
         <Heading id="air-quality-strip-title">
           {copy(locale, 'वायु गुणवत्ता (AQI)', 'Air Quality (AQI)')}
         </Heading>
-        <p>{copy(locale, 'CPCB निगरानी केंद्र', 'CPCB station readings')}</p>
+        <p>
+          <a className={styles.source} href={airQualitySource}>
+            AirLive
+          </a>{' '}
+          · US AQI
+        </p>
       </header>
       {cities.length > 0 ? (
         <ul className={styles.locations}>

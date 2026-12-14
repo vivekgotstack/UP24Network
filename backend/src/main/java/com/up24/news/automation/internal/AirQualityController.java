@@ -27,7 +27,7 @@ class AirQualityController {
     @PreAuthorize("@access.hasAny('ADMIN')")
     List<LocationOption> locations() {
         return readings.locations().stream()
-                .map(location -> new LocationOption(location.key(), location.sourceCities().getFirst()))
+                .map(location -> new LocationOption(location.key(), location.englishCity()))
                 .sorted(java.util.Comparator.comparing(LocationOption::name))
                 .toList();
     }

@@ -174,14 +174,16 @@ function SettingsForm({
               onChange={(event) => set('showAirQuality', event.target.checked)}
             />
             <span>
-              CPCB air quality
-              <small>Show station readings on the homepage. Manage refreshes in Automations.</small>
+              Air quality (AirLive)
+              <small>Show city air quality on the homepage. Manage refreshes in Automations.</small>
             </span>
           </label>
           {airQualityLocations.length > 0 && (
             <div className="cms-row-actions">
               {[0, 1].map((index) => {
-                const selected = draft.homepageAirQualityCities ?? [];
+                const selected = (draft.homepageAirQualityCities ?? []).filter((key) =>
+                  airQualityLocations.some((city) => city.key === key),
+                );
                 return (
                   <label key={index}>
                     {index === 0 ? 'First air-quality city' : 'Second air-quality city'}

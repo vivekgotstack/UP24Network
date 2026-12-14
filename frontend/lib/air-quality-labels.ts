@@ -1,6 +1,8 @@
 import type { AirQualityCity } from '@/lib/air-quality-api';
 import type { SiteLocale } from '@/lib/locale';
 
+export const airQualitySource = 'https://airlive.tracsa.co.in/';
+
 const stateNames: Record<string, string> = {
   'उत्तर प्रदेश': 'Uttar Pradesh',
   दिल्ली: 'Delhi',
@@ -42,12 +44,6 @@ const stateNames: Record<string, string> = {
 
 export function aqiLocation(location: AirQualityCity, locale: SiteLocale) {
   if (locale === 'hi') return location;
-  const city =
-    location.key === 'delhi'
-      ? 'New Delhi'
-      : location.key
-          .split('-')
-          .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-          .join(' ');
+  const city = location.englishCity ?? location.city;
   return { ...location, city, state: stateNames[location.state] ?? location.state };
 }

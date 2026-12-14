@@ -1,21 +1,17 @@
 import 'server-only';
 import { cache } from 'react';
 
-export type AirQualityStation = {
-  name: string;
-  observedAt: string;
-  reportedAverages: Record<string, number>;
-};
-
 export type AirQualityCity = {
   key: string;
   state: string;
   city: string;
+  englishCity: string;
   featured: boolean;
   aqi: number | null;
+  pm25: number | null;
+  method: 'GROUND_STATIONS' | 'ATMOSPHERIC_MODEL' | null;
   observedAt: string | null;
   stale: boolean;
-  stations: AirQualityStation[];
 };
 
 export const getAirQuality = cache(async (): Promise<AirQualityCity[]> => {
