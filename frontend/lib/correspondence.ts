@@ -4,6 +4,7 @@ export const correspondenceTopics = {
   CORRECTION: 'Correction request',
   COMPLAINT: 'Editorial complaint',
   PRIVACY: 'Privacy request',
+  ACCOUNT_DELETION: 'Account deletion request',
   ADVERTISING: 'Advertising enquiry',
 } as const;
 

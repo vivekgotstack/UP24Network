@@ -59,6 +59,11 @@ export function AccountConsole({ locale }: { locale: SiteLocale }) {
           </Link>
         </p>
         <div className="account-actions">
+          <Button variant="outline" asChild>
+            <Link href={`/delete-account?lang=${locale}#request-deletion`}>
+              {copy(locale, 'खाता हटाने का अनुरोध करें', 'Request account deletion')}
+            </Link>
+          </Button>
           {user.newsroomEligible && (
             <Button asChild>
               <Link

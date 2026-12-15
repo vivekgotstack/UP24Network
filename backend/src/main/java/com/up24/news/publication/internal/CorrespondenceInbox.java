@@ -27,7 +27,7 @@ import java.util.UUID;
 
 @Service
 class CorrespondenceInbox {
-    enum Topic { GENERAL, TIP, CORRECTION, COMPLAINT, PRIVACY, ADVERTISING }
+    enum Topic { GENERAL, TIP, CORRECTION, COMPLAINT, PRIVACY, ADVERTISING, ACCOUNT_DELETION }
 
     record MessageInput(@NotNull Topic topic, @NotBlank @Size(max = 100) String name,
                         @NotBlank @Email @Size(max = 254) String email,
@@ -142,10 +142,10 @@ class CorrespondenceInbox {
     void delete(UUID id, int version) {
         if (jdbc.update("""
                 DELETE FROM publication_correspondence WHERE id=? AND version=? AND NOT preserved
-                AND (resolved OR topic NOT IN ('COMPLAINT', 'PRIVACY'))
+                AND (resolved OR topic NOT IN ('COMPLAINT', 'PRIVACY', 'ACCOUNT_DELETION'))
                 """, id, version) != 1) {
             throw new PublicationException(PublicationException.Reason.CONFLICT,
-                    "Refresh the inbox. Open complaints, open privacy requests and preserved messages cannot be deleted.");
+                    "Refresh the inbox. Open complaints, privacy cases, account deletion requests and preserved messages cannot be deleted.");
         }
     }
 
@@ -158,7 +158,7 @@ class CorrespondenceInbox {
                 DELETE FROM publication_correspondence WHERE id IN (
                     SELECT id FROM publication_correspondence
                     WHERE received_at < ? AND NOT preserved AND (
-                        topic NOT IN ('COMPLAINT', 'PRIVACY') OR
+                        topic NOT IN ('COMPLAINT', 'PRIVACY', 'ACCOUNT_DELETION') OR
                         (resolved AND (resolved_at IS NULL OR resolved_at < ?))
                     )
                     ORDER BY received_at LIMIT 1000 FOR UPDATE SKIP LOCKED
@@ -169,7 +169,7 @@ class CorrespondenceInbox {
     private record MessageState(Topic topic, boolean resolved) {}
 
     private static boolean requiresDecision(Topic topic) {
-        return topic == Topic.COMPLAINT || topic == Topic.PRIVACY;
+        return topic == Topic.COMPLAINT || topic == Topic.PRIVACY || topic == Topic.ACCOUNT_DELETION;
     }
 
     private boolean claim(Timestamp expiresAt, String bucket, int limit) {

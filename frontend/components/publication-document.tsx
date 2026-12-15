@@ -191,6 +191,13 @@ export async function PublicationDocument({
                 </p>
               </section>
             )}
+            {document.path === '/privacy' && (
+              <div className="publication-related mb-6">
+                <Link href="/delete-account">
+                  {copy(locale, 'खाता हटाने का अनुरोध करें', 'Request account deletion')}
+                </Link>
+              </div>
+            )}
             {showContactForm && (
               <ReaderContactForm topic={contactTopic} locale={locale} reference={reference} />
             )}

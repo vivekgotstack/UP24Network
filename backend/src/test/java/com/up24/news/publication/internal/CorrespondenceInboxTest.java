@@ -1,6 +1,7 @@
 package com.up24.news.publication.internal;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.up24.news.identity.Accounts;
 import com.up24.news.publication.PublicationException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,6 +29,36 @@ class CorrespondenceInboxTest {
     @Autowired CorrespondenceInbox inbox;
     @Autowired JdbcTemplate jdbc;
     @Autowired ObjectMapper json;
+    @Autowired Accounts accounts;
+
+    @Test
+    void accountDeletionRequestIsPrivateAndDoesNotDeleteTheAccount() throws Exception {
+        var account = accounts.create("erase@example.test", "Reader", "Test-password-12345", Accounts.Role.SUBSCRIBER);
+        var request = post("/api/publication/contact").contentType("application/json").content("""
+                {"topic":"ACCOUNT_DELETION","name":"Reader","email":"erase@example.test",
+                 "subject":"Account deletion request","message":"Please delete my account."}
+                """);
+        mvc.perform(request).andExpect(status().isForbidden());
+        var response = mvc.perform(request.with(csrf())).andExpect(status().isCreated()).andReturn().getResponse();
+        var reference = UUID.fromString(json.readTree(response.getContentAsString()).get("reference").asText());
+
+        mvc.perform(get("/api/admin/publication/inbox").param("reference", reference.toString()))
+                .andExpect(status().isUnauthorized());
+        assertThat(accounts.find(account.id())).contains(account);
+        var open = inbox.list(true, CorrespondenceInbox.Topic.ACCOUNT_DELETION, reference, 1).items().getFirst();
+        assertThat(open.email()).isEqualTo(account.email());
+        assertThatThrownBy(() -> inbox.resolve(reference, open.version(), true, " "))
+                .isInstanceOf(PublicationException.class);
+        jdbc.update("UPDATE publication_correspondence SET received_at=now()-interval '400 days' WHERE id=?", reference);
+        inbox.expire();
+        assertThat(inbox.list(true, CorrespondenceInbox.Topic.ACCOUNT_DELETION, reference, 1).items())
+                .hasSize(1);
+        inbox.resolve(reference, open.version(), true, "Outcome communicated to the account owner.");
+        jdbc.update("UPDATE publication_correspondence SET resolved_at=now()-interval '366 days' WHERE id=?", reference);
+        inbox.expire();
+        assertThat(inbox.list(false, CorrespondenceInbox.Topic.ACCOUNT_DELETION, reference, 1).items())
+                .isEmpty();
+    }
 
     @Test
     void receiptMatchesThePrivateCaseAndRetentionRespectsItsOpenAndPreservedStates() throws Exception {

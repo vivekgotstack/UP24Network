@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
@@ -180,7 +181,9 @@ export function ReaderInbox() {
         {inbox.isPending && <p role="status">Loading messages…</p>}
         {inbox.data?.items.length === 0 && <p>No messages on this page.</p>}
         {inbox.data?.items.map((message) => {
-          const needsDecision = message.topic === 'COMPLAINT' || message.topic === 'PRIVACY';
+          const accountDeletion = message.topic === 'ACCOUNT_DELETION';
+          const needsDecision =
+            accountDeletion || message.topic === 'COMPLAINT' || message.topic === 'PRIVACY';
           return (
             <details className={styles.message} key={message.id}>
               <summary>
@@ -213,6 +216,15 @@ export function ReaderInbox() {
                   Reference · <code>{message.id}</code>
                 </p>
                 <p className={styles.body}>{message.message}</p>
+                {accountDeletion && !message.resolved && (
+                  <p>
+                    Find the account in <Link href="/admin/accounts">Team and readers</Link> and
+                    verify ownership with a confirmation sent to the email address on file. After
+                    verification, suspend and delete the account. Request deletion from any service
+                    provider that processed the account data, then notify the requester and close
+                    the case.
+                  </p>
+                )}
                 {message.resolvedAt && (
                   <p>
                     Decision recorded ·{' '}

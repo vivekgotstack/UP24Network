@@ -98,6 +98,9 @@ export async function SiteFooter() {
               {publicationLabel(locale, path, label)}
             </Link>
           ))}
+          <Link href="/delete-account">
+            {copy(locale, 'खाता हटाने का अनुरोध', 'Account deletion')}
+          </Link>
         </nav>
         <a href="#top">{copy(locale, 'ऊपर जाएँ', 'Back to top')}</a>
         <PwaInstall locale={locale} />
