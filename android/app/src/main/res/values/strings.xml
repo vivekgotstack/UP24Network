@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">The Morning Express</string>
+    <string name="opening">Opening The Morning Express…</string>
+    <string name="network_error">The page could not be reached. Check your connection and try again.</string>
+    <string name="server_error">The newsroom is temporarily unavailable. Try again in a moment.</string>
+    <string name="secure_error">This page could not be opened securely.</string>
+    <string name="renderer_error">The page stopped responding. Reopen it to continue reading.</string>
+    <string name="webview_error">Android System WebView is unavailable. Update or enable it in Android settings, then try again.</string>
+    <string name="retry">Try again</string>
+    <string name="home">Home</string>
+    <string name="share">Share story</string>
+    <string name="no_app">No app can open this link.</string>
+    <string name="no_picker">No file picker is available.</string>
+    <string name="download_started">Saving download…</string>
+    <string name="download_saved">Download saved.</string>
+    <string name="download_failed">The file could not be saved.</string>
+    <string name="download_unsupported">This download is unavailable in the app.</string>
+</resources>

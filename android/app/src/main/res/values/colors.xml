@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="launcher_background">#FFFFFF</color>
-    <color name="brand_navy">#111923</color>
+    <color name="paper_light">#FAF9F6</color>
+    <color name="paper_dark">#111923</color>
+    <color name="ink_light">#182330</color>
+    <color name="ink_dark">#F3F0EB</color>
+    <color name="accent_light">#163652</color>
+    <color name="accent_dark">#FFC47C</color>
 </resources>

@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync, createWriteStream, createReadStream, openSync, closeSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,9 +11,7 @@ const tools=join(root,'.local/android-tools');
 const upload=join(root,'.local/android-upload');
 mkdirSync(tools,{recursive:true,mode:0o700}); mkdirSync(upload,{recursive:true,mode:0o700});
 const windows=process.platform==='win32';
-const preparedDeployment=join(root,'.local/deployment/deployment.env');
-const preparedSite=existsSync(preparedDeployment)?readFileSync(preparedDeployment,'utf8').match(/^SITE_URL=(.+)$/m)?.[1].trim():undefined;
-const site=new URL(process.argv.find(arg=>arg.startsWith('--site='))?.slice(7) ?? preparedSite ?? 'https://themorningexpres.com');
+const site=new URL(process.argv.find(arg=>arg.startsWith('--site='))?.slice(7) ?? 'https://themorningexpres.com');
 if (site.protocol!=='https:' || site.pathname!=='/' || site.search || site.hash || site.username || site.password || site.port) throw new Error('Use a public HTTPS origin without a path.');
 const versionCode=process.argv.find(arg=>arg.startsWith('--version-code='))?.slice(15) ?? '1';
 const versionName=process.argv.find(arg=>arg.startsWith('--version-name='))?.slice(15) ?? '1.0.0';
@@ -99,35 +97,18 @@ if (!platformInstalled() || !existsSync(join(sdk,'build-tools/37.0.0')))
   throw new Error('The official SDK installation did not provide platform 37.0 and build-tools 37.0.0. Inspect .local/android-tools/sdk-install.log.');
 const signingFile=join(upload,'signing.properties');
 const keystore=join(upload,'upload.p12');
-if (!existsSync(keystore)) {
-  const password=randomBytes(32).toString('hex');
-  const keytool=process.env.JAVA_HOME?join(process.env.JAVA_HOME,'bin',windows?'keytool.exe':'keytool'):'keytool';
-  const result=spawnSync(keytool,['-genkeypair','-alias','upload','-keyalg','RSA','-keysize','3072','-validity','10000','-storetype','PKCS12',
-    '-keystore',keystore,'-storepass:env','UP24_ANDROID_UPLOAD_PASSWORD','-dname','CN=UP24Network Android Upload','-noprompt'],
-    {env:{...process.env,UP24_ANDROID_UPLOAD_PASSWORD:password},stdio:'ignore'});
-  if (result.status!==0) throw new Error('Could not generate the private Android upload key.');
-  writeFileSync(signingFile,`storeFile=${keystore.replaceAll('\\','/')}\nstorePassword=${password}\nkeyAlias=upload\nkeyPassword=${password}\n`,{mode:0o600});
-} else if (!existsSync(signingFile)) throw new Error('The upload key exists without its signing configuration. Restore both files from your private backup.');
+if (!existsSync(keystore) || !existsSync(signingFile))
+  throw new Error('Restore the existing Android upload key and signing.properties from your private backup before building.');
 const keyProperties=Object.fromEntries(readFileSync(signingFile,'utf8').split(/\r?\n/).filter(line=>line.includes('=')).map(line=>[line.slice(0,line.indexOf('=')),line.slice(line.indexOf('=')+1)]));
-const currentStore=keystore.replaceAll('\\','/');
-if(keyProperties.storeFile!==currentStore) {
-  keyProperties.storeFile=currentStore;
-  writeFileSync(signingFile,Object.entries(keyProperties).map(([key,value])=>`${key}=${value}`).join('\n')+'\n',{mode:0o600});
-}
 const keytool=process.env.JAVA_HOME?join(process.env.JAVA_HOME,'bin',windows?'keytool.exe':'keytool'):'keytool';
-const cert=spawnSync(keytool,['-exportcert','-alias','upload','-keystore',keystore,'-storepass:env','UP24_ANDROID_UPLOAD_PASSWORD'],
+const cert=spawnSync(keytool,['-exportcert','-alias',keyProperties.keyAlias,'-keystore',keystore,'-storepass:env','UP24_ANDROID_UPLOAD_PASSWORD'],
   {env:{...process.env,UP24_ANDROID_UPLOAD_PASSWORD:keyProperties.storePassword},stdio:['ignore','pipe','ignore']});
 if (cert.status!==0) throw new Error('Could not read the upload certificate.');
 const fingerprint=createHash('sha256').update(cert.stdout).digest('hex').toUpperCase().match(/.{2}/g).join(':');
 writeFileSync(join(upload,'certificate-sha256.txt'),fingerprint+'\n',{mode:0o600});
-const deploymentEnv=join(root,'.local/deployment/deployment.env');
-if (existsSync(deploymentEnv)) {
-  const previous=readFileSync(deploymentEnv,'utf8');
-  const line=previous.match(/^ANDROID_SHA256_CERT_FINGERPRINTS=(.*)$/m);
-  if (!line || !line[1].trim()) writeFileSync(deploymentEnv,previous.replace(/^ANDROID_SHA256_CERT_FINGERPRINTS=.*$/m,'ANDROID_SHA256_CERT_FINGERPRINTS='+fingerprint),{mode:0o600});
-}
 console.log('Building signed Android App Bundle with the local upload key.');
-run(gradle,['--no-daemon','--console=plain','--warning-mode=all',`-Pup24SiteOrigin=${site.origin}`,`-Pup24VersionCode=${versionCode}`,`-Pup24VersionName=${versionName}`,'bundleRelease','assembleRelease']);
+run(gradle,['--no-daemon','--console=plain','--warning-mode=all',`-Pup24SiteOrigin=${site.origin}`,`-Pup24VersionCode=${versionCode}`,`-Pup24VersionName=${versionName}`,
+  'bundleRelease','assembleRelease',...(process.argv.includes('--verify')?['lintRelease']:[])]);
 console.log('Bundle: android/app/build/outputs/bundle/release/app-release.aab');
 console.log('Signed APK: android/app/build/outputs/apk/release/app-release.apk');
 console.log('Upload certificate: .local/android-upload/certificate-sha256.txt. For Play App Signing, configure the distribution certificate from Play Console too.');

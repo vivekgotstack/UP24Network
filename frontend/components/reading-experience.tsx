@@ -3,6 +3,7 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { Bookmark, Share2, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { openNativeReaderAction } from '@/lib/android-shell';
 import { useSavedStories, type SavedStory } from '@/lib/saved-stories';
 import { copy, type SiteLocale } from '@/lib/locale';
 
@@ -22,6 +23,7 @@ export function ReadingExperience({
   async function share() {
     const data = { title: story.title, url: window.location.href };
     try {
+      if (openNativeReaderAction({ type: 'share', ...data })) return;
       if (navigator.share) await navigator.share(data);
       else {
         await navigator.clipboard.writeText(data.url);
@@ -87,7 +89,9 @@ export function ReadingExperience({
             <Share2 size={15} aria-hidden="true" />
             {copy(locale, 'साझा करें', 'Share')}
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => window.print()}>
+          <Button variant="ghost" size="sm" onClick={() => {
+            if (!openNativeReaderAction({ type: 'print', title: story.title })) window.print();
+          }}>
             <Printer size={15} aria-hidden="true" />
             <span className="print-label">{copy(locale, 'छापें', 'Print')}</span>
           </Button>

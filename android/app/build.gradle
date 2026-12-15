@@ -6,7 +6,8 @@ def signing = new Properties()
 if (signingFile.exists()) signingFile.withInputStream { signing.load(it) }
 def origin = providers.gradleProperty('up24SiteOrigin').getOrElse('https://themorningexpres.com')
 def website = new URI(origin)
-if (website.scheme != 'https' || !website.host || website.userInfo || (website.path && website.path != '/')) {
+if (website.scheme != 'https' || !website.host || website.userInfo || website.port != -1 ||
+        website.query || website.fragment || (website.path && website.path != '/')) {
     throw new GradleException('up24SiteOrigin must be a public HTTPS origin.')
 }
 
@@ -14,6 +15,10 @@ android {
     namespace = 'com.up24network.news'
     compileSdk = 37
     buildToolsVersion = '37.0.0'
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
     buildFeatures { resValues = true }
     defaultConfig {
         applicationId = 'com.up24network.news'
@@ -23,12 +28,11 @@ android {
         versionName = providers.gradleProperty('up24VersionName').getOrElse('1.0.0')
         resValue 'string', 'launch_url', origin + '/'
         resValue 'string', 'host_name', website.host
-        resValue 'string', 'asset_statements', '[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"web","site":"' + origin + '"}}]'
     }
     signingConfigs {
         release {
             if (signingFile.exists()) {
-                storeFile = file(signing.storeFile)
+                storeFile = new File(signingFile.parentFile, 'upload.p12')
                 storePassword = signing.storePassword
                 keyAlias = signing.keyAlias
                 keyPassword = signing.keyPassword
@@ -45,4 +49,8 @@ android {
     }
 }
 
-dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.7.4' }
+dependencies {
+    implementation 'androidx.activity:activity:1.13.0'
+    implementation 'androidx.core:core:1.17.0'
+    implementation 'androidx.webkit:webkit:1.16.0'
+}

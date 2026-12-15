@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Dialog } from 'radix-ui';
 import { Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { isAndroidShell } from '@/lib/android-shell';
 import { copy, type SiteLocale } from '@/lib/locale';
 import styles from './pwa-install.module.css';
 
@@ -18,7 +19,7 @@ export function PwaInstall({ locale = 'hi' }: { locale?: SiteLocale }) {
   const [canInstall, setCanInstall] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (!window.isSecureContext || !('serviceWorker' in navigator)) return;
+    if (isAndroidShell() || !window.isSecureContext || !('serviceWorker' in navigator)) return;
     const standalone = window.matchMedia('(display-mode: standalone)');
     const updateAvailability = () =>
       setCanInstall(!standalone.matches && !(navigator as Navigator & { standalone?: boolean }).standalone);
