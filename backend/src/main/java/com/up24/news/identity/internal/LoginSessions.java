@@ -19,7 +19,7 @@ import java.util.UUID;
 class LoginSessions {
     static final Duration ACCESS_LIFETIME=Duration.ofMinutes(5);
     static final Duration SESSION_LIFETIME=Duration.ofDays(7);
-    private static final Duration NEWSROOM_VERIFICATION_LIFETIME = Duration.ofHours(5);
+    private static final Duration NEWSROOM_VERIFICATION_LIFETIME = Duration.ofHours(9);
     record Tokens(UUID sessionId, String access, String refresh, Instant sessionExpiresAt) {
         @Override public String toString() { return "Tokens[redacted]"; }
     }

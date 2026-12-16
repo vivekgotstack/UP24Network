@@ -19,8 +19,8 @@ import static org.mockito.Mockito.verify;
 
 class LoginSessionsTest {
     @ParameterizedTest
-    @CsvSource({"1, 5", "168, 168"})
-    void stepUpGrantsFiveHoursAndRetiresThePreviousLogin(long remainingHours, long expectedHours) {
+    @CsvSource({"1, 9", "168, 168"})
+    void stepUpGrantsNineHoursAndRetiresThePreviousLogin(long remainingHours, long expectedHours) {
         var now = Instant.parse("2026-12-16T12:00:00Z");
         var clock = Clock.fixed(now, ZoneOffset.UTC);
         var store = mock(LoginSessionStore.class);
@@ -38,7 +38,7 @@ class LoginSessionsTest {
         assertThat(verified.sessionExpiresAt()).isEqualTo(now.plus(Duration.ofHours(expectedHours)));
         verify(store).create(verified.sessionId(), account.id(), now, verified.sessionExpiresAt(),
                 LoginSessions.digest(verified.refresh()));
-        verify(store).verify(verified.sessionId(), Role.EDITOR.name(), now.plus(Duration.ofHours(5)));
+        verify(store).verify(verified.sessionId(), Role.EDITOR.name(), now.plus(Duration.ofHours(9)));
         verify(issuer).issue(account, verified.sessionId(), now, now.plus(Duration.ofMinutes(5)));
         verify(store).revoke(sessionId, now);
     }
