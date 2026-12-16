@@ -3,7 +3,7 @@ import { headers } from 'next/headers';
 import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { SiteHeader } from '@/components/site-header';
-import { articleDate, getArticle, getArticles } from '@/lib/articles';
+import { articleDate, getArticle, getArticles, type Article } from '@/lib/articles';
 import { StoryCard } from '@/components/story-card';
 import { NewsImage } from '@/components/news-image';
 import { VideoStory } from '@/components/video-story';
@@ -20,7 +20,7 @@ import { copy, isSiteLocale } from '@/lib/locale';
 import { getReaderLocale } from '@/lib/reader-locale';
 import { localizeArticle } from '@/lib/article-locale';
 import { canonicalReelUrl } from '@/lib/instagram';
-import { appIcons, brand, isBrandPlaceholder } from '@/lib/brand';
+import { brand, isBrandPlaceholder } from '@/lib/brand';
 import { articleSharePath } from '@/lib/article-sharing';
 
 export const dynamic = 'force-dynamic';
@@ -29,6 +29,13 @@ type Props = {
   searchParams?: Promise<{ lang?: string }>;
 };
 const deskBylines = new Set(['TheMorningExpress Editorial Team', 'TheMorningExpress Desk']);
+const origin = process.env.SITE_URL ?? 'http://127.0.0.1:3000';
+
+function articleCover({ image, youtubeId, videoUrl }: Article) {
+  if (image && !isBrandPlaceholder(image)) return image;
+  if (youtubeId && /^[\w-]{11}$/.test(youtubeId)) return `https://i.ytimg.com/vi/${youtubeId}/hqdefault.jpg`;
+  if (videoUrl?.startsWith('/media/videos/')) return videoUrl.replace(/\.mp4$/, '.jpg');
+}
 
 function decodeArticleSlug(segment: string): string | undefined {
   try {
@@ -49,7 +56,20 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!original) return { title: copy(locale, 'खबर नहीं मिली', 'Report not found') };
   const article = localizeArticle(original, locale);
   const indexable = process.env.SITE_INDEXABLE === 'true' && !article.demo;
-  const hasImage = Boolean(article.image && !isBrandPlaceholder(article.image));
+  const cover = articleCover(article);
+  const preview = cover?.replace(/^(\/media\/[a-f0-9]{64})\.webp$/, '$1.jpg');
+  const images = preview
+    ? [{
+        url: new URL(preview, origin),
+        alt: cover === article.image && article.imageAlt ? article.imageAlt : article.title,
+        type: preview.endsWith('.jpg') ? 'image/jpeg' : undefined,
+      }]
+    : [];
+  const video = article.youtubeId
+    ? { url: `https://www.youtube-nocookie.com/embed/${article.youtubeId}`, type: 'text/html' }
+    : article.videoUrl
+      ? { url: new URL(article.videoUrl, origin), type: 'video/mp4' }
+      : undefined;
   return {
     title: article.title,
     description: article.summary,
@@ -64,19 +84,18 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       url: `/news/${article.slug}`,
       siteName: brand.name,
       locale: textLanguage(article.title) === 'hi' ? 'hi_IN' : 'en_IN',
-      images: hasImage
-        ? [{ url: article.image, alt: article.imageAlt }]
-        : [{ url: appIcons.large, width: 512, height: 512, alt: brand.displayName }],
+      images,
+      videos: video ? [video] : undefined,
       publishedTime: article.publishedAt,
       authors: [article.author],
       section: article.category,
       tags: article.tags,
     },
     twitter: {
-      card: hasImage ? 'summary_large_image' : 'summary',
+      card: preview ? 'summary_large_image' : 'summary',
       title: article.title,
       description: article.summary,
-      images: hasImage ? [article.image] : undefined,
+      images,
     },
   };
 }
@@ -112,9 +131,9 @@ export default async function ArticlePage({ params, searchParams }: Props) {
       (a, b) => Number(b.category === article.category) - Number(a.category === article.category),
     )
     .slice(0, 3);
-  const origin = process.env.SITE_URL ?? 'http://127.0.0.1:3000';
   const mediaCredit = article.mediaCredit?.trim();
-  const imageUrl = article.image && !isBrandPlaceholder(article.image) ? new URL(article.image, origin).href : undefined;
+  const cover = articleCover(article);
+  const imageUrl = cover ? new URL(cover, origin).href : undefined;
   const hasMedia = Boolean(imageUrl || reelUrl || article.videoUrl || article.youtubeId);
   const tags = article.tags ?? [];
   const schema = {
@@ -217,12 +236,12 @@ export default async function ArticlePage({ params, searchParams }: Props) {
                   <YouTubeStory
                     videoId={article.youtubeId}
                     title={article.title}
-                    thumbnail={article.image}
+                    thumbnail={cover ?? article.image}
                   />
                 ) : article.videoUrl ? (
                   <VideoStory
                     title={article.title}
-                    poster={article.image}
+                    poster={cover ?? article.image}
                     src={article.videoUrl}
                     large
                   />
