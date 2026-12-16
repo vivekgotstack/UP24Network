@@ -19,6 +19,7 @@ import java.util.UUID;
 class LoginSessions {
     static final Duration ACCESS_LIFETIME=Duration.ofMinutes(5);
     static final Duration SESSION_LIFETIME=Duration.ofDays(7);
+    private static final Duration NEWSROOM_VERIFICATION_LIFETIME = Duration.ofHours(5);
     record Tokens(UUID sessionId, String access, String refresh, Instant sessionExpiresAt) {
         @Override public String toString() { return "Tokens[redacted]"; }
     }
@@ -81,9 +82,11 @@ class LoginSessions {
         var now=clock.instant();
         var previous=sessions.lockActive(id,now).filter(session -> session.accountId().equals(account.id()));
         if (previous.isEmpty()) return Optional.empty();
-        // Retire password-only tokens when OTP grants privileged access.
-        var next=create(account,now,previous.get().expiresAt());
-        sessions.verify(next.sessionId(),account.role().name(),now.plus(Duration.ofMinutes(30)));
+        var verifiedUntil = now.plus(NEWSROOM_VERIFICATION_LIFETIME);
+        var previousExpiry = previous.get().expiresAt();
+        // Rotate the login and extend its expiry only if it would cut the verified window short.
+        var next = create(account, now, previousExpiry.isBefore(verifiedUntil) ? verifiedUntil : previousExpiry);
+        sessions.verify(next.sessionId(), account.role().name(), verifiedUntil);
         sessions.revoke(id,now);
         return Optional.of(next);
     }
