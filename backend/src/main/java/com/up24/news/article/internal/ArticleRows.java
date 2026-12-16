@@ -20,6 +20,7 @@ final class ArticleRows {
             List<String> paragraphs=body ? json.readValue(row.getString("paragraphs"),new TypeReference<>() {}) : List.of();
             ArticleView.English english = english(row, json, body);
             Timestamp published=row.getTimestamp("published_at");
+            UUID id = row.getObject("id", UUID.class);
             var view=new ArticleView(row.getString("slug"),row.getString("title"),row.getString("summary"),
                     row.getString("category"),row.getString("city"),row.getString("author"),
                     published==null?null:published.toInstant(),row.getInt("reading_minutes"),row.getString("image"),
@@ -27,8 +28,8 @@ final class ArticleRows {
                     row.getBoolean("breaking"),row.getString("source_url"),row.getString("reel_url"),
                     Math.max(1,row.getInt("edition_number")),row.getObject("continuation_root_id",UUID.class),
                     row.getString("continuation_of_slug"), english, row.getString("updated_byline"),
-                    tags(row), row.getString("media_credit"));
-            return new ArticleDesk.Managed(row.getObject("id",UUID.class),row.getObject("author_id",UUID.class),
+                    tags(row), row.getString("media_credit"), id);
+            return new ArticleDesk.Managed(id,row.getObject("author_id",UUID.class),
                     row.getString("status"),row.getBoolean("manual_override"),row.getLong("version"),view,
                     body?row.getString("source_notes"):"",row.getString("region"));
         } catch(java.io.IOException exception) { throw new SQLException("Invalid stored article",exception); }

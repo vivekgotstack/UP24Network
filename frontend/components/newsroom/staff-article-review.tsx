@@ -161,7 +161,6 @@ export function StaffReviewStatus({
 export function StaffEditorialSubmission({
   input,
   published,
-  editorPublication,
   onBack,
   onCommit,
   onConflict,
@@ -169,7 +168,6 @@ export function StaffEditorialSubmission({
 }: {
   input: SaveArticle | null;
   published: boolean;
-  editorPublication: boolean;
   onBack: () => void;
   onCommit: (request: ReviewSubmission) => Promise<void>;
   onConflict: (reason: unknown) => void;
@@ -231,18 +229,11 @@ export function StaffEditorialSubmission({
     <form className={`${styles.submission} cms-form`} onSubmit={submit} aria-busy={busy}>
       <header className={styles.intro}>
         <h3 ref={heading} tabIndex={-1}>
-          {editorPublication
-            ? published
-              ? 'Confirm and publish corrections'
-              : 'Confirm and publish report'
-            : published
-              ? 'Submit a proposed update'
-              : 'Request publication'}
+          {published ? 'Submit a proposed update' : 'Request publication'}
         </h3>
         <p>
-          {editorPublication
-            ? 'Complete the reporting record and sign-off. The report goes live when you publish.'
-            : 'This version and its evidence join your daily review batch in India Standard Time. Publication requires administrator approval.'}
+          This version and its evidence join your daily review batch in India Standard Time.
+          Publication requires administrator approval.
         </p>
       </header>
       <details className={styles.preview}>
@@ -258,9 +249,7 @@ export function StaffEditorialSubmission({
         </div>
       </details>
       <fieldset className={styles.evidence} disabled={busy}>
-        <legend>
-          {editorPublication ? 'Publication record' : 'Evidence for the administrator'}
-        </legend>
+        <legend>Evidence for the administrator</legend>
         <label>
           {published ? 'Summary of changes' : 'Publication rationale'}
           <textarea
@@ -329,7 +318,7 @@ export function StaffEditorialSubmission({
       )}
       <div className={styles.actions}>
         <Button type="submit" disabled={busy}>
-          {busy ? 'Submitting…' : editorPublication ? 'Publish now' : 'Submit for review'}
+          {busy ? 'Submitting…' : 'Submit for review'}
         </Button>
         <Button type="button" variant="outline" disabled={busy} onClick={onBack}>
           Back to article

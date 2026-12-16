@@ -4,6 +4,7 @@ import com.up24.news.article.ArticleView;
 import com.up24.news.article.Articles;
 import com.up24.news.article.ArticlePage;
 import com.up24.news.article.ArticleQuery;
+import com.up24.news.article.ArticleDesk;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -13,14 +14,17 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/articles")
 class ArticleController {
     private final Articles articles;
+    private final ArticleDesk desk;
 
-    ArticleController(Articles articles) {
+    ArticleController(Articles articles, ArticleDesk desk) {
         this.articles = articles;
+        this.desk = desk;
     }
 
     @GetMapping
@@ -31,6 +35,14 @@ class ArticleController {
     @GetMapping({"/{slug}","/by-slug/{slug}"})
     ArticleView bySlug(@PathVariable String slug) {
         return articles.findPublished(slug)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Article not found"));
+    }
+
+    record Address(String slug) {}
+
+    @GetMapping("/address/{id}")
+    Address address(@PathVariable UUID id) {
+        return desk.publishedSlug(id).map(Address::new)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Article not found"));
     }
 

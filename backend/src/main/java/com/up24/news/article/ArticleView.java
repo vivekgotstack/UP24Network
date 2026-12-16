@@ -29,7 +29,8 @@ public record ArticleView(
         English english,
         String updatedBy,
         List<String> tags,
-        String mediaCredit
+        String mediaCredit,
+        UUID id
 ) {
     public ArticleView {
         tags = tags == null ? List.of() : List.copyOf(tags);
@@ -44,7 +45,7 @@ public record ArticleView(
                        String reelUrl, int editionNumber, UUID continuationRootId, String continuationOfSlug) {
         this(slug, title, summary, category, city, author, publishedAt, readingMinutes, image, imageAlt, videoUrl,
                 paragraphs, demo, youtubeId, breaking, sourceUrl, reelUrl, editionNumber, continuationRootId,
-                continuationOfSlug, null, null, List.of(), null);
+                continuationOfSlug, null, null, List.of(), null, null);
     }
     public ArticleView(String slug, String title, String summary, String category, String city, String author,
                        Instant publishedAt, int readingMinutes, String image, String imageAlt, String videoUrl,

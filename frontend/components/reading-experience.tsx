@@ -6,14 +6,17 @@ import { Button } from '@/components/ui/button';
 import { openNativeReaderAction } from '@/lib/android-shell';
 import { useSavedStories, type SavedStory } from '@/lib/saved-stories';
 import { copy, type SiteLocale } from '@/lib/locale';
+import { whatsAppShareUrl } from '@/lib/article-sharing';
 
 export function ReadingExperience({
   story,
   children,
+  sharePath,
   locale = 'hi',
 }: {
   story: SavedStory;
   children: ReactNode;
+  sharePath: string;
   locale?: SiteLocale;
 }) {
   const [scale, setScale] = useState(1);
@@ -21,7 +24,7 @@ export function ReadingExperience({
   const { stories, toggle } = useSavedStories();
   const saved = stories.some((item) => item.slug === story.slug);
   async function share() {
-    const data = { title: story.title, url: window.location.href };
+    const data = { title: story.title, url: new URL(sharePath, window.location.origin).href };
     try {
       if (openNativeReaderAction({ type: 'share', ...data })) return;
       if (navigator.share) await navigator.share(data);
@@ -88,6 +91,12 @@ export function ReadingExperience({
           <Button variant="ghost" size="sm" onClick={share}>
             <Share2 size={15} aria-hidden="true" />
             {copy(locale, 'साझा करें', 'Share')}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => {
+            const url = new URL(sharePath, window.location.origin);
+            window.open(whatsAppShareUrl(url.href), '_blank', 'noopener,noreferrer');
+          }}>
+            {copy(locale, 'व्हाट्सऐप', 'WhatsApp')}
           </Button>
           <Button variant="ghost" size="sm" onClick={() => {
             if (!openNativeReaderAction({ type: 'print', title: story.title })) window.print();

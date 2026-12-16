@@ -3,6 +3,7 @@ import { cache } from 'react';
 import type { SiteLocale } from '@/lib/locale';
 
 export type Article = {
+  id?: string | null;
   slug: string;
   title: string;
   summary: string;
@@ -58,6 +59,14 @@ export const getArticle = cache(async (slug: string): Promise<Article | undefine
   if (!response.ok) throw new Error('The newsroom is temporarily unavailable.');
   return response.json();
 });
+
+export async function getPublishedArticleSlug(id: string): Promise<string | undefined> {
+  const response = await request(`/api/articles/address/${encodeURIComponent(id)}`);
+  if (response.status === 404) return undefined;
+  if (!response.ok) throw new Error('The article link is temporarily unavailable.');
+  const address: { slug: string } = await response.json();
+  return address.slug;
+}
 
 export type ArticlePage = {
   items: Article[];

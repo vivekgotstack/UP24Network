@@ -17,8 +17,7 @@ import static com.up24.news.article.ArticleOperationException.Reason.*;
 
 @Service
 class ArticleReviewService {
-    private record CheckedSubmission(ArticleDesk.Managed article, ArticleDesk.Input input, Kind kind,
-                                     EditorialEvidence evidence) {}
+    private record CheckedSubmission(ArticleDesk.Managed article, ArticleDesk.Input input, Kind kind) {}
 
     private final ArticleDesk articles;
     private final ArticleLifecycleStore lifecycle;
@@ -66,8 +65,9 @@ class ArticleReviewService {
     public Summary submit(UUID id, Submission submission, Accounts.Account actor) {
         daily.lockContributor(actor.id());
         var checked = prepare(id, submission, actor);
-        var review = requests.add(id, checked.input(), checked.kind(), actor, checked.evidence().changeSummary(),
-                checked.evidence().verificationNotes(), daily.openDay(actor.id()));
+        String summary = evidence(submission.changeSummary(), 20, "Change summary");
+        String notes = evidence(submission.verificationNotes(), 40, "Verification notes");
+        var review = requests.add(id, checked.input(), checked.kind(), actor, summary, notes, daily.openDay(actor.id()));
         lifecycle.record(id, "SUBMIT_REVIEW", actor.id(), checked.article().version());
         return review;
     }
@@ -88,8 +88,25 @@ class ArticleReviewService {
             applied = articles.find(id).orElseThrow(ArticleReviewService::missingArticle);
         }
         String action = checked.kind() == Kind.PUBLISH ? "EDITOR_RELEASE" : "EDITOR_UPDATE";
-        lifecycle.recordEditorialEvidence(id, action, actor.id(), applied.version(), checked.evidence());
+        if (submission.changeSummary() != null || submission.verificationNotes() != null) {
+            lifecycle.recordEditorialEvidence(id, action, actor.id(), applied.version(), new EditorialEvidence(
+                    evidence(submission.changeSummary(), 20, "Change summary"),
+                    evidence(submission.verificationNotes(), 40, "Verification notes")));
+        } else {
+            lifecycle.record(id, action, actor.id(), applied.version());
+        }
         return applied;
+    }
+
+    @Transactional
+    public ArticleDesk.Managed publishNewByEditor(ArticleDesk.Input input, Accounts.Account actor) {
+        if (input.version() != null) throw conflict("A new article cannot have a saved version.");
+        ArticleFieldPolicy.verifyProposal(input);
+        ReportingRequirements.submission(input, workflows.get(actor.id()), false);
+        var draft = articles.save(null, input, actor.id(), actor.displayName());
+        var published = articles.publish(draft.id(), draft.version(), true, false, actor.id());
+        lifecycle.record(published.id(), "EDITOR_RELEASE", actor.id(), published.version());
+        return published;
     }
 
     private CheckedSubmission prepare(UUID id, Submission submission, Accounts.Account actor) {
@@ -99,8 +116,6 @@ class ArticleReviewService {
             throw conflict("This article changed. Refresh to the latest version before continuing.");
         }
         requireNoPending(id);
-        String summary = evidence(submission.changeSummary(), 20, "Change summary");
-        String notes = evidence(submission.verificationNotes(), 40, "Verification notes");
         var proposed = submission.input();
         if (proposed.version() != null && proposed.version().longValue() != article.version()) {
             throw conflict("This submission is based on a different article version.");
@@ -112,7 +127,7 @@ class ArticleReviewService {
                 proposed.city(), reel==null?trimMedia(proposed.image()):null, reel==null?proposed.imageAlt():"", trimMedia(proposed.videoUrl()), proposed.youtubeId(),
                 proposed.body(), article.version(), proposed.sourceNotes(), proposed.region(), null, reel, proposed.english(),
                 ArticleFieldPolicy.tags(proposed.tags()), ArticleFieldPolicy.mediaCredit(proposed.mediaCredit()));
-        return new CheckedSubmission(article, snapshot, kind, new EditorialEvidence(summary, notes));
+        return new CheckedSubmission(article, snapshot, kind);
     }
 
     @Transactional
@@ -174,7 +189,7 @@ class ArticleReviewService {
     }
 
     private String evidence(String text, int minimum, String label) {
-        String trimmed = text.strip();
+        String trimmed = text == null ? "" : text.strip();
         if (trimmed.length() < minimum || trimmed.indexOf('\0') >= 0) {
             throw new ArticleOperationException(INVALID_ACTION, label + " must include at least " + minimum + " characters of text.");
         }

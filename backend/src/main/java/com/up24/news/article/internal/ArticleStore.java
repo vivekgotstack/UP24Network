@@ -104,6 +104,12 @@ class ArticleStore implements ArticleDesk {
         return jdbc.query("SELECT "+FULL_COLUMNS+" FROM article_record JOIN article_address address ON address.article_id=article_record.id WHERE address.slug=? AND article_record.status='PUBLISHED' AND article_record.published_at<=CURRENT_TIMESTAMP",this::map,slug)
                 .stream().map(Managed::article).findFirst();
     }
+    @Override public Optional<String> publishedSlug(UUID id) {
+        return jdbc.queryForList("""
+                SELECT slug FROM article_record
+                WHERE id = ? AND status = 'PUBLISHED' AND published_at <= CURRENT_TIMESTAMP
+                """, String.class, id).stream().findFirst();
+    }
     private void concurrentChange(UUID id) {
         if (find(id).isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Article not found");
         throw new ArticleConflictException();

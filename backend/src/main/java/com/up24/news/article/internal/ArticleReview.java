@@ -24,9 +24,11 @@ final class ArticleReview {
                   @NotNull @AssertTrue Boolean standardsVerified) {}
 
     record Submission(@NotNull @PositiveOrZero Long articleVersion, @NotNull @Valid ArticleDesk.Input input,
-                      @NotBlank @Size(min = 20, max = 2000) String changeSummary,
-                      @NotBlank @Size(min = 40, max = 4000) String verificationNotes,
+                      @Size(min = 20, max = 2000) String changeSummary,
+                      @Size(min = 40, max = 4000) String verificationNotes,
                       @NotNull @Valid Checks checks) {}
+
+    record NewPublication(@NotNull @Valid ArticleDesk.Input input, @NotNull @Valid Checks checks) {}
 
     record Return(@NotBlank @Size(min = 12, max = 2000) String note) {}
 

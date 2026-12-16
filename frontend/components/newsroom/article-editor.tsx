@@ -17,7 +17,9 @@ import { cms, CmsError } from '@/lib/cms';
 import { useSession, useNewsroomResource } from '@/lib/session';
 import { openingSummary, reportTopics, reportWordCount } from '@/lib/newsroom/report-format';
 import { defaultWorkflow, type WorkflowPolicy } from '@/lib/newsroom/workflows';
-import { articleDesk } from '@/lib/newsroom/articles';
+import { ArticleProse } from '@/components/article-prose';
+import { NewsImage } from '@/components/news-image';
+import { articleSharePath, whatsAppShareUrl } from '@/lib/article-sharing';
 import { articleReviews, type ReviewHistory, type ReviewSubmission } from '@/lib/newsroom/reviews';
 import { canonicalReelUrl, trendingReelsCategory } from '@/lib/instagram';
 import styles from './article-admin.module.css';
@@ -43,7 +45,7 @@ export function ArticleEditor({
   onCancel,
   adminMode = false,
   onPublish,
-  onEditorPublished,
+  onEditorPublish,
 }: {
   article: ManagedArticle | null;
   busy: boolean;
@@ -53,13 +55,13 @@ export function ArticleEditor({
     stayInEditor?: boolean,
   ) => Promise<ManagedArticle | undefined>;
   onPublish?: (saved: ManagedArticle) => Promise<ManagedArticle | undefined>;
-  onEditorPublished?: (published: ManagedArticle) => void;
+  onEditorPublish?: (input: SaveArticle) => Promise<ManagedArticle | undefined>;
   onDirty: (dirty: boolean) => void;
   onCancel: () => void;
   adminMode?: boolean;
 }) {
   const session = useSession();
-  const editorPublication = session.data?.role === 'EDITOR';
+  const editorPublication = Boolean(onEditorPublish);
   const workflow = useNewsroomResource<WorkflowPolicy>(session.data, 'auth/workflow', !adminMode);
   const history = useNewsroomResource<ReviewHistory>(
     session.data,
@@ -85,6 +87,7 @@ export function ArticleEditor({
   const [version, setVersion] = useState(article?.version ?? null);
   const [articleStatus, setArticleStatus] = useState(article?.status);
   const [proposal, setProposal] = useState<SaveArticle | null>(null);
+  const previewHeading = useRef<HTMLHeadingElement>(null);
   const [reviewEvidence, setReviewEvidence] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
@@ -97,13 +100,13 @@ export function ArticleEditor({
   const wordCount = reportWordCount(draft.body);
   const minimumWords = reelArticle ? 12 : proposedUpdate ? 25 : 120;
   const articleSlug =
-    draft.slug.trim() || (adminMode && version === null ? slugify(draft.title) : '');
-  const autoSummary = adminMode ? openingSummary(draft.body) : '';
+    draft.slug.trim() || ((adminMode || editorPublication) && version === null ? slugify(draft.title) : '');
+  const autoSummary = adminMode || editorPublication ? openingSummary(draft.body) : '';
   const approvedOnCurrentVersion =
     !editorPublication && latest?.state === 'APPROVED' && latest.articleVersion === version;
   const canReview =
     !adminMode &&
-    Boolean(article && history.data && !history.error) &&
+    (article ? Boolean(history.data && !history.error) : editorPublication) &&
     !pendingReview &&
     !approvedOnCurrentVersion;
   useEffect(() => {
@@ -125,6 +128,9 @@ export function ArticleEditor({
   useEffect(() => {
     onDirty(unsaved);
   }, [unsaved, onDirty]);
+  useEffect(() => {
+    if (proposal && editorPublication) previewHeading.current?.focus();
+  }, [proposal, editorPublication]);
   useEffect(() => {
     if (!unsaved) return;
     const warn = (event: BeforeUnloadEvent) => {
@@ -287,8 +293,19 @@ export function ArticleEditor({
   }
   async function commitStaffArticle(request: ReviewSubmission) {
     if (!article) return;
-    if (editorPublication) {
-      const published = await articleDesk.releaseByEditor(article.id, request);
+    const review = await articleReviews.submit(article.id, request);
+    history.setData({ reviews: [review, ...(history.data?.reviews ?? [])], latestInput: null });
+    setSaved(JSON.stringify(draft));
+    setProposal(null);
+    setConflict(false);
+    void history.refetch();
+  }
+  async function publishPreview() {
+    if (!proposal || !onEditorPublish || busy) return;
+    setError('');
+    try {
+      const published = await onEditorPublish(proposal);
+      if (!published) return;
       const next = toDraft(published);
       setDraft(next);
       setSaved(JSON.stringify(next));
@@ -296,15 +313,10 @@ export function ArticleEditor({
       setArticleStatus(published.status);
       setProposal(null);
       setConflict(false);
-      onEditorPublished?.(published);
-      return;
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'The report could not be published.');
+      reviewConflict(reason);
     }
-    const review = await articleReviews.submit(article.id, request);
-    history.setData({ reviews: [review, ...(history.data?.reviews ?? [])], latestInput: null });
-    setSaved(JSON.stringify(draft));
-    setProposal(null);
-    setConflict(false);
-    void history.refetch();
   }
   function reviewConflict(reason: unknown) {
     if (!(reason instanceof CmsError) || reason.status !== 409) return;
@@ -370,6 +382,15 @@ export function ArticleEditor({
                   : 'Create a draft'}
           </h2>
           {article && <p className="field-help">Story version {article.editionNumber ?? 1}</p>}
+          {article?.status === 'PUBLISHED' && (
+            <div className="cms-row-actions">
+              <a href={articleSharePath(article.article.slug, article.id)} target="_blank" rel="noreferrer">Open report</a>
+              <Button type="button" variant="outline" onClick={() => {
+                const url = new URL(articleSharePath(article.article.slug, article.id), window.location.origin);
+                window.open(whatsAppShareUrl(url.href), '_blank', 'noopener,noreferrer');
+              }}>Share on WhatsApp</Button>
+            </div>
+          )}
         </div>
         <span className={`save-state ${dirty ? 'is-dirty' : ''}`} role="status">
           {pendingReview
@@ -406,16 +427,42 @@ export function ArticleEditor({
             canResume={!unsaved && !busy && !proposal && !conflict}
             onResume={openReturned}
           />
-          <StaffEditorialSubmission
-            input={pendingReview ? null : proposal}
-            published={proposedUpdate}
-            editorPublication={editorPublication}
-            onBack={() => setProposal(null)}
-            onCommit={commitStaffArticle}
-            onConflict={reviewConflict}
-            onEvidenceChange={setReviewEvidence}
-          />
+          {!editorPublication && (
+            <StaffEditorialSubmission
+              input={pendingReview ? null : proposal}
+              published={proposedUpdate}
+              onBack={() => setProposal(null)}
+              onCommit={commitStaffArticle}
+              onConflict={reviewConflict}
+              onEvidenceChange={setReviewEvidence}
+            />
+          )}
         </>
+      )}
+      {editorPublication && proposal && (
+        <section className="article-preview" aria-labelledby="editor-preview-title" aria-busy={busy}>
+          <p className="eyebrow">Preview</p>
+          <h2 id="editor-preview-title" ref={previewHeading} tabIndex={-1}>{proposal.title}</h2>
+          <p className="article-deck">{proposal.summary}</p>
+          {proposal.image && (
+            <div className="preview-image">
+              <NewsImage src={proposal.image} alt={proposal.imageAlt} sizes="(max-width: 850px) 100vw, 850px" />
+            </div>
+          )}
+          <div className="article-body">
+            <ArticleProse paragraphs={proposal.body.trim().split(/\n\s*\n/u)} heading="h3" />
+          </div>
+          {error && <p className="inline-error" role="alert">{error}</p>}
+          <p className="field-help">Publishing confirms that you checked the facts, media rights and editorial standards.</p>
+          <div className="editor-actions">
+            <Button type="button" variant="outline" disabled={busy} onClick={() => { setProposal(null); setError(''); }}>
+              Back to edit
+            </Button>
+            <Button type="button" disabled={busy} onClick={() => void publishPreview()}>
+              {busy ? 'Publishing…' : proposedUpdate ? 'Publish corrections' : 'Publish'}
+            </Button>
+          </div>
+        </section>
       )}
       {(pendingReview || approvedOnCurrentVersion) && (
         <Button type="button" variant="outline" onClick={onCancel}>
@@ -501,7 +548,7 @@ export function ArticleEditor({
                 Article address
                 <input
                   name="slug"
-                  required={!adminMode || version !== null}
+                  required={version !== null || (!adminMode && !editorPublication)}
                   readOnly={editorPublication && proposedUpdate}
                   maxLength={500}
                   value={draft.slug}
@@ -572,7 +619,7 @@ export function ArticleEditor({
                 {reelArticle ? 'Reel introduction' : 'Summary for readers and search'}
                 <textarea
                   name="summary"
-                  required={!adminMode}
+                  required={!adminMode && !editorPublication}
                   maxLength={2000}
                   rows={3}
                   value={draft.summary}
@@ -580,14 +627,14 @@ export function ArticleEditor({
                   placeholder={
                     reelArticle
                       ? 'Introduce the Reel, credit its creator, and explain why it matters.'
-                      : adminMode
+                      : adminMode || editorPublication
                         ? 'Uses the opening paragraph when left blank.'
                         : undefined
                   }
                 />
                 <span className="field-help">
-                  {adminMode
-                    ? 'Override the opening when the story needs a different summary.'
+                  {adminMode || editorPublication
+                    ? 'Leave blank to use the opening paragraph.'
                     : 'Write a standalone summary of the main facts. At least 30 characters for review.'}
                 </span>
                 {helpersAllowed && (
@@ -717,18 +764,14 @@ export function ArticleEditor({
                     Save and publish
                   </Button>
                 )}
-                <Button
-                  type="submit"
-                  name="intent"
-                  value="preview"
-                  variant="outline"
-                  disabled={busy}
-                >
-                  Save &amp; preview
-                </Button>
+                {!editorPublication && (
+                  <Button type="submit" name="intent" value="preview" variant="outline" disabled={busy}>
+                    Save &amp; preview
+                  </Button>
+                )}
               </>
             )}
-            {!adminMode && article && (
+            {!adminMode && (article || editorPublication) && (
               <Button
                 type="submit"
                 name="intent"
@@ -736,9 +779,7 @@ export function ArticleEditor({
                 disabled={busy || !canReview || conflict || (proposedUpdate && !dirty)}
               >
                 {editorPublication
-                  ? proposedUpdate
-                    ? 'Prepare correction for publication'
-                    : 'Prepare to publish'
+                  ? 'Preview'
                   : proposedUpdate
                     ? 'Review proposed update'
                     : 'Prepare review request'}
@@ -773,11 +814,9 @@ export function ArticleEditor({
                 : 'Readers see the current report until the administrator approves the update.'}
             </p>
           )}
-          {!adminMode && !article && (
+          {!adminMode && !article && !editorPublication && (
             <p className="field-help">
-              {editorPublication
-                ? 'Save the draft to begin the publication checklist.'
-                : 'Save the draft to begin an editorial review request.'}
+              Save the draft to begin an editorial review request.
             </p>
           )}
         </fieldset>

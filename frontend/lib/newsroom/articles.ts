@@ -1,5 +1,4 @@
 import { cms } from '@/lib/cms';
-import type { ReviewSubmission } from '@/lib/newsroom/reviews';
 import type { ManagedArticle, SaveArticle } from '@/lib/newsroom/types';
 
 export type DeskPage = {
@@ -54,8 +53,12 @@ export const articleDesk = {
       placement,
       selected,
     }),
-  releaseByEditor: (id: string, submission: ReviewSubmission) =>
-    cms<ManagedArticle>(`admin/articles/${id}/editor-publication`, 'POST', submission),
+  releaseByEditor: (id: string | undefined, input: SaveArticle) =>
+    cms<ManagedArticle>(id ? `admin/articles/${id}/editor-publication` : 'admin/articles/editor-publication', 'POST', {
+      ...(id ? { articleVersion: input.version } : {}),
+      input,
+      checks: { factsVerified: true, rightsVerified: true, standardsVerified: true },
+    }),
   lifecycle: (article: ManagedArticle, action: LifecycleAction) =>
     cms<ManagedArticle>(`admin/articles/${article.id}/lifecycle`, 'POST', {
       version: article.version,

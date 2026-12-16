@@ -469,14 +469,18 @@ export function AdminConsole({
                           )
                       : undefined
                   }
-                  onEditorPublished={(published) => {
+                  onEditorPublish={user.role === 'EDITOR' ? (input) => act(async () => {
+                    const published = await articleDesk.releaseByEditor(effectiveId, input);
                     client.setQueryData(
                       ['newsroom', user.id, `admin/articles/${published.id}`],
                       published,
                     );
-                    setNotice('Report published.');
+                    setCreatedId(published.id);
+                    setDirty(false);
                     void refreshArticles();
-                  }}
+                    if (!articleId) router.replace(`${basePath}/articles/${published.id}`);
+                    return published;
+                  }, 'Report published.', true) : undefined}
                 />
                 {user.role === 'ADMIN' && row && (
                   <ArticleRevisions

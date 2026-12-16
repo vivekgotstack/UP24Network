@@ -20,7 +20,8 @@ import { copy, isSiteLocale } from '@/lib/locale';
 import { getReaderLocale } from '@/lib/reader-locale';
 import { localizeArticle } from '@/lib/article-locale';
 import { canonicalReelUrl } from '@/lib/instagram';
-import { brand, isBrandPlaceholder } from '@/lib/brand';
+import { appIcons, brand, isBrandPlaceholder } from '@/lib/brand';
+import { articleSharePath } from '@/lib/article-sharing';
 
 export const dynamic = 'force-dynamic';
 type Props = {
@@ -63,7 +64,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       url: `/news/${article.slug}`,
       siteName: brand.name,
       locale: textLanguage(article.title) === 'hi' ? 'hi_IN' : 'en_IN',
-      images: hasImage ? [{ url: article.image, alt: article.imageAlt }] : undefined,
+      images: hasImage
+        ? [{ url: article.image, alt: article.imageAlt }]
+        : [{ url: appIcons.large, width: 512, height: 512, alt: brand.displayName }],
       publishedTime: article.publishedAt,
       authors: [article.author],
       section: article.category,
@@ -242,6 +245,7 @@ export default async function ArticlePage({ params, searchParams }: Props) {
           </figure>}
           <ReadingExperience
             locale={locale}
+            sharePath={articleSharePath(article.slug, article.id)}
             story={{
               slug: article.slug,
               title: article.title,

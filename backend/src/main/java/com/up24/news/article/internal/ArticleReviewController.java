@@ -38,6 +38,12 @@ class ArticleReviewController {
         return service.publishByEditor(articleId, input, access.current());
     }
 
+    @PostMapping("/articles/editor-publication")
+    @PreAuthorize("@access.hasAny('EDITOR')")
+    ArticleDesk.Managed publishNewByEditor(@Valid @RequestBody NewPublication input) {
+        return service.publishNewByEditor(input.input(), access.current());
+    }
+
     @GetMapping("/article-reviews")
     @PreAuthorize("@access.hasAny('ADMIN')")
     Page queue(@RequestParam(defaultValue = "PENDING") State state,

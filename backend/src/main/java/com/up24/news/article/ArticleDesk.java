@@ -64,5 +64,6 @@ public interface ArticleDesk {
     List<ArticleView> published();
     ArticlePage browse(ArticleQuery query);
     Optional<ArticleView> findPublished(String slug);
+    Optional<String> publishedSlug(UUID id);
     boolean importPublished(Imported article);
 }
