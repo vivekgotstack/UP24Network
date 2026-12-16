@@ -8,6 +8,7 @@
   }
   body {
     margin: 0;
+    overflow-wrap: anywhere;
     background: var(--paper);
     color: var(--ink);
     font: 16px var(--sans);
@@ -397,9 +398,10 @@
   }
   .section-heading {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 20px;
+    gap: 8px 20px;
     border-bottom: 2px solid var(--ink);
     padding-bottom: 15px;
     margin-bottom: 24px;
@@ -411,7 +413,6 @@
   .section-heading > span {
     font-size: 12px;
     font-weight: 600;
-    white-space: nowrap;
   }
   .section-heading > a:hover {
     text-decoration: underline;
@@ -661,6 +662,7 @@
   }
   .pagination {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: center;
     gap: 30px;
@@ -753,6 +755,7 @@
   }
   .author-avatar {
     width: 42px;
+    flex-shrink: 0;
     height: 42px;
     display: grid;
     place-items: center;
@@ -792,6 +795,7 @@
   }
   .reading-toolbar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 15px;
@@ -801,8 +805,12 @@
   .reading-actions,
   .reading-size {
     display: flex;
+    flex-wrap: wrap;
     gap: 3px;
     align-items: center;
+  }
+  .reading-actions {
+    margin-inline-start: auto;
   }
   .reader-notice {
     font-size: 13px;
@@ -1823,13 +1831,6 @@
 }
 
 @layer components {
-  h1,
-  h2,
-  h3,
-  .account-welcome > p,
-  .cms-identity strong {
-    overflow-wrap: anywhere;
-  }
   .utility-account-links > a {
     display: inline-flex;
     align-items: center;
@@ -1837,13 +1838,6 @@
   }
   .cms-heading > div:first-child {
     min-width: 0;
-  }
-  .cms-identity {
-    max-width: 45%;
-    min-width: 0;
-  }
-  .cms-identity > div {
-    max-width: 100%;
   }
   .cms-switch,
   .cms-toggle {
@@ -1864,36 +1858,11 @@
     .reading-toolbar [data-slot='button'] {
       min-width: 40px;
     }
-    .cms-identity {
-      max-width: 42%;
-    }
-    .cms-identity strong {
-      max-width: 130px;
-    }
     .cms-job-heading {
       align-items: center;
     }
     .cms-job-list .cms-row-actions > label {
       flex-wrap: wrap;
-    }
-  }
-}
-
-@layer components {
-  @media (max-width: 540px) {
-    .section-nav .section-menu-trigger {
-      position: sticky;
-      right: -18px;
-      z-index: 3;
-      background: var(--paper);
-      padding: 12px;
-      box-shadow: -12px 0 12px var(--paper);
-      margin-left: auto;
-      flex-shrink: 0;
-      min-height: 56px;
-    }
-    .section-nav .section-menu-trigger span {
-      display: none;
     }
   }
 }

@@ -4,6 +4,7 @@
   }
   .cms-heading {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
     gap: 30px;
@@ -21,6 +22,8 @@
   }
   .cms-identity {
     display: flex;
+    min-width: 0;
+    max-width: 100%;
     align-items: center;
     gap: 20px;
     font-size: 14px;
@@ -78,7 +81,7 @@
   }
   .cms-stats {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 18px;
     margin: 28px 0 35px;
   }
@@ -101,7 +104,7 @@
   .dashboard-grid,
   .cms-editor-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 25px;
   }
   .cms-card {
@@ -193,10 +196,12 @@
   }
   .cms-form {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 19px;
   }
   .cms-form label {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 8px;
     font-size: 14px;
     font-weight: 600;
@@ -225,7 +230,7 @@
   }
   .cms-form-row {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 17px;
   }
   .cms-form > button {
@@ -258,6 +263,7 @@
   }
   .desk-search {
     position: relative;
+    min-width: 0;
     flex: 1;
   }
   .desk-search > svg {
@@ -597,7 +603,7 @@
   }
   .auth-layout {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     border: 1px solid var(--line);
     margin: 40px 0;
     min-height: 620px;
@@ -658,7 +664,7 @@
   .auth-form-panel .auth-submit {
     width: 100%;
     justify-self: stretch;
-    height: 44px;
+    min-height: 44px;
   }
   .password-field {
     position: relative;
@@ -676,13 +682,16 @@
     color: var(--muted);
   }
   .text-button {
-    padding: 0;
-    background: none;
-    text-align: left;
+    display: flex;
+    align-items: center;
+    width: fit-content;
+    min-height: 44px;
     font-size: 14px;
     text-decoration: underline;
     text-underline-offset: 4px;
-    margin-top: 25px;
+  }
+  .cms-form + .text-button {
+    margin-top: 10px;
   }
   .auth-form-panel .auth-help {
     border-top: 1px solid var(--line);
@@ -698,14 +707,14 @@
   }
   .account-dashboard {
     max-width: 950px;
-    margin: 40px auto 0;
+    margin: clamp(16px, 4vw, 40px) auto 0;
   }
   .account-welcome {
     border-bottom: 1px solid var(--line);
     padding: 10px 0 30px;
   }
   .account-welcome h1 {
-    font: 700 39px/1.5 var(--serif);
+    font: 700 clamp(24px, 5vw, 39px)/1.35 var(--serif);
     margin-top: 9px;
   }
   .account-welcome > p:not(.eyebrow) {
@@ -715,10 +724,9 @@
   }
   .account-actions {
     display: flex;
-    align-items: center;
-    gap: 22px;
+    flex-wrap: wrap;
+    gap: 12px;
     margin-top: 20px;
-    font-size: 14px;
   }
   @media (max-width: 1000px) {
     .workspace-grid.with-editor {
@@ -747,9 +755,18 @@
       margin-bottom: 30px;
     }
   }
+  @media (max-width: 900px) {
+    .account-actions {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .account-actions > :first-child:nth-last-child(odd) {
+      grid-column: 1 / -1;
+    }
+  }
   @media (max-width: 800px) {
     .cms-stats {
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .dashboard-grid,
     .cms-editor-grid,
@@ -764,7 +781,7 @@
       font-size: 40px;
     }
     .auth-layout {
-      grid-template-columns: 1fr 1.15fr;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
     }
     .auth-brand-panel,
     .auth-form-panel {
@@ -777,27 +794,68 @@
       font-size: 32px;
     }
   }
+  @media (max-width: 640px) {
+    .auth-layout {
+      grid-template-columns: minmax(0, 1fr);
+      margin-top: 24px;
+      min-height: auto;
+    }
+    .auth-brand-panel {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      gap: 8px 16px;
+      padding: 20px 20px 12px;
+    }
+    .auth-brand-panel .brand-badge {
+      width: 56px;
+      margin-bottom: 0;
+    }
+    .auth-brand-panel h1 {
+      margin: 0;
+      font-size: clamp(22px, 5vw, 28px);
+      line-height: 1.35;
+    }
+    .auth-brand-panel > p:not(.eyebrow) {
+      grid-column: 1 / -1;
+      max-width: none;
+      margin: 0;
+      font-size: 14px;
+    }
+    .auth-brand-panel .text-link {
+      display: inline-flex;
+      grid-column: 1 / -1;
+      justify-self: start;
+      align-items: center;
+      min-height: 44px;
+    }
+    .auth-form-panel {
+      padding: 24px 20px;
+    }
+    .auth-form-panel > svg {
+      margin-bottom: 12px;
+    }
+  }
   @media (max-width: 540px) {
     .cms-shell {
       padding-top: 25px;
     }
     .cms-heading {
-      align-items: start;
+      flex-direction: column;
+      align-items: stretch;
       gap: 15px;
     }
     .cms-heading h1 {
-      font-size: 34px;
+      font-size: clamp(26px, 8vw, 34px);
     }
     .cms-identity {
-      align-items: end;
-      flex-direction: column;
+      justify-content: space-between;
       gap: 10px;
-      text-align: right;
       font-size: 12px;
     }
     .cms-identity button {
       font-size: 12px;
-      height: 30px;
+      flex-shrink: 0;
     }
     .cms-home {
       font-size: 10px;
@@ -873,39 +931,17 @@
     .cms-job-list .cms-row-actions {
       gap: 15px;
     }
-    .auth-layout {
-      grid-template-columns: 1fr;
-      margin-top: 25px;
-    }
-    .auth-brand-panel {
-      min-height: auto;
-      padding: 28px;
-    }
-    .auth-brand-panel .brand-badge {
-      margin-bottom: 20px;
-    }
-    .auth-brand-panel h1 {
-      font-size: 29px;
-      white-space: normal;
-    }
-    .auth-brand-panel > p:not(.eyebrow) {
-      margin: 12px 0 20px;
-      font-size: 14px;
-    }
-    .auth-form-panel {
-      padding: 28px 22px;
-    }
-    .auth-form-panel > svg {
-      margin-bottom: 18px;
-    }
-    .account-welcome h1 {
-      font-size: 32px;
-    }
     .publication-title {
       font-size: 21px;
     }
     .article-preview h2 {
       font-size: 28px;
+    }
+  }
+  @media (max-width: 460px) {
+    .account-actions {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 10px;
     }
   }
 }

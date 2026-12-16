@@ -395,7 +395,7 @@
       letter-spacing: 0.3px;
     }
     .section-nav .section-menu-trigger {
-      right: 0;
+      right: -18px;
     }
     .section-nav .section-menu-trigger span {
       display: none;
