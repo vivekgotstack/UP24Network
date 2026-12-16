@@ -66,14 +66,30 @@ class VideoProcessor {
             throw new PermanentJobFailure();
         return encoded;
     }
+    byte[] preview(Path source, boolean video) throws Exception {
+        var args = new ArrayList<>(List.of(settings.ffmpeg, "-nostdin", "-v", "error", "-max_alloc", "67108864",
+                "-threads", "1", "-filter_threads", "1", "-protocol_whitelist", "file,pipe"));
+        if (video) args.addAll(List.of("-f", "mov", "-enable_drefs", "0", "-use_absolute_path", "0"));
+        else args.addAll(List.of("-f", "webp_pipe"));
+        String scale = "scale=w='min(1200,iw)':h='min(900,ih)':force_original_aspect_ratio=decrease,setsar=1";
+        args.addAll(List.of("-i", source.toString(), "-map", "0:v:0", "-map_metadata", "-1", "-frames:v", "1",
+                "-vf", video ? scale + ",thumbnail=10" : scale, "-threads", "1", "-c:v", "mjpeg",
+                "-q:v", "5", "-f", "image2pipe", "pipe:1"));
+        byte[] jpeg = command(args, Duration.ofSeconds(5), 512 * 1024);
+        if (jpeg.length == 0) throw new IOException("No preview frame was decoded.");
+        return jpeg;
+    }
     private byte[] command(List<String> args,Duration timeout) throws Exception {
-        Process process=new ProcessBuilder(args).redirectErrorStream(true).start();active.add(process);
+        return command(args, timeout, 65536);
+    }
+    private byte[] command(List<String> args, Duration timeout, int limit) throws Exception {
+        Process process=new ProcessBuilder(args).redirectError(ProcessBuilder.Redirect.DISCARD).start();active.add(process);
         try(var workers=Executors.newVirtualThreadPerTaskExecutor()) {
           try {
             var result=workers.submit(()->{
                 try(var input=process.getInputStream()) {
-                    byte[] data=input.readNBytes(65537);
-                    if(data.length>65536) { process.destroyForcibly();throw new IOException("Video tool output exceeded its bound."); }
+                    byte[] data=input.readNBytes(limit + 1);
+                    if(data.length>limit) { process.destroyForcibly();throw new IOException("Video tool output exceeded its bound."); }
                     return data;
                 }
             });
