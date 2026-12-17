@@ -9,10 +9,19 @@ import java.util.Optional;
 
 /** The publication contract contains editable content, never administrative credentials. */
 public interface Publication {
+    record AuthorProfile(@NotBlank @Size(max=100) String byline,
+                         @NotBlank @Size(max=320) String bio,
+                         @Pattern(regexp="/media/[a-f0-9]{64}\\.webp") String photo) {
+        public AuthorProfile {
+            if (byline != null) byline = byline.strip();
+            if (bio != null) bio = bio.strip();
+        }
+    }
     record Settings(String tagline, boolean announcementEnabled, String announcement, String footerDescription,
                     boolean showRashifal, boolean showVideo, boolean showCricketScores, boolean showAirQuality,
                     List<String> homepageAirQualityCities, String breakingTicker,
-                    String grievanceOfficerName, String grievanceEmail, long version, Instant updatedAt) {}
+                    String grievanceOfficerName, String grievanceEmail, List<AuthorProfile> authorProfiles,
+                    long version, Instant updatedAt) {}
     record BreakingTicker(@NotNull @Size(max=240) String text, @NotNull @PositiveOrZero Long version) {}
     record SettingsInput(@NotBlank @Size(max=160) String tagline, @NotNull Boolean announcementEnabled,
                          @NotNull @Size(max=400) String announcement, @NotNull @Size(max=600) String footerDescription,
@@ -23,6 +32,7 @@ public interface Publication {
                          List<@NotBlank @Size(max=64) @Pattern(regexp="[a-z]+(?:-[a-z]+)*") String> homepageAirQualityCities,
                          @JsonInclude(JsonInclude.Include.NON_NULL) @Size(max=120) String grievanceOfficerName,
                          @JsonInclude(JsonInclude.Include.NON_NULL) @Email @Size(max=254) String grievanceEmail,
+                         @JsonInclude(JsonInclude.Include.NON_NULL) @Size(max=100) List<@NotNull @Valid AuthorProfile> authorProfiles,
                          @NotNull @PositiveOrZero Long version) {}
     record Link(@NotBlank @Size(max=500) String href, @NotBlank @Size(max=100) String label) {}
     record Section(@NotBlank @Pattern(regexp="[a-z0-9]+(?:-[a-z0-9]+)*") @Size(max=80) String id,

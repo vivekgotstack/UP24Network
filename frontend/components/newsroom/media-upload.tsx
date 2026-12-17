@@ -6,10 +6,12 @@ export function MediaUpload({
   onUploaded,
   disabled = false,
   keepInLibrary = false,
+  onBusyChange,
 }: {
   onUploaded: (asset: MediaAsset) => void;
   disabled?: boolean;
   keepInLibrary?: boolean;
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState('');
@@ -25,6 +27,7 @@ export function MediaUpload({
             const file = event.target.files?.[0];
             if (!file) return;
             setBusy(true);
+            onBusyChange?.(true);
             setError('');
             try {
               if (file.size > 12 * 1024 * 1024)
@@ -34,6 +37,7 @@ export function MediaUpload({
               setError(reason instanceof Error ? reason.message : 'Upload failed.');
             } finally {
               setBusy(false);
+              onBusyChange?.(false);
               event.target.value = '';
             }
           }}

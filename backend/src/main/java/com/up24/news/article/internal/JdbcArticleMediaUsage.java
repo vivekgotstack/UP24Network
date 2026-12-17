@@ -23,7 +23,9 @@ class JdbcArticleMediaUsage implements ArticleMediaUsage {
                     OR EXISTS(SELECT 1 FROM article_review_request WHERE state='PENDING'
                         AND (btrim(proposed_input->>'image')=? OR btrim(proposed_input->>'videoUrl')=?
                         OR btrim(proposed_input->>'image') ~ ? OR btrim(proposed_input->>'videoUrl') ~ ?))
-                """,Boolean.class,imageHash,videoId,url,alias,alias,url,url,alias,alias,url,url,alias,alias));
+                    OR EXISTS(SELECT 1 FROM publication_settings WHERE id=1
+                        AND content->'authorProfiles' @> jsonb_build_array(jsonb_build_object('photo', CAST(? AS text))))
+                """,Boolean.class,imageHash,videoId,url,alias,alias,url,url,alias,alias,url,url,alias,alias,path));
     }
 
     static void lockForReview(JdbcTemplate jdbc,String image,String video) {

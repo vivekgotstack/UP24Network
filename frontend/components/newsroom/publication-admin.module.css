@@ -60,6 +60,26 @@
 .card h2 {
   font: 700 27px/1.35 var(--serif);
 }
+.profile {
+  border-block-start: 1px solid var(--line);
+}
+.profile summary {
+  font: 600 17px/1.5 var(--sans);
+  padding-top: 14px;
+  cursor: pointer;
+}
+.profileFields {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 14px;
+  margin-block: 16px;
+}
+.profile img {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+}
 .card h3 {
   font: 600 21px/1.4 var(--serif);
 }

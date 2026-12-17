@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.up24.news.publication.Publication.*;
+import com.up24.news.publication.PublicationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import java.sql.ResultSet;
@@ -44,6 +45,7 @@ class JdbcPublicationRepository implements PublicationRepository {
                         input.homepageAirQualityCities() == null ? List.of() : input.homepageAirQualityCities(),
                         row.getString("breaking_ticker"),
                         input.grievanceOfficerName(),input.grievanceEmail(),
+                        input.authorProfiles() == null ? List.of() : input.authorProfiles(),
                         row.getLong("version"),row.getTimestamp("updated_at").toInstant());
             } catch (JsonProcessingException exception) { throw new SQLException("Invalid stored publication settings",exception); }
         });
@@ -59,6 +61,17 @@ class JdbcPublicationRepository implements PublicationRepository {
                 (row,index) -> new PageLink("/"+row.getString("slug"),row.getString("label")));
     }
     @Override public boolean updateSettings(SettingsInput input, Instant now) {
+        if (input.authorProfiles() != null) {
+            // Hold the photos until the settings reference is visible to media deletion.
+            var photos = input.authorProfiles().stream().map(AuthorProfile::photo)
+                    .filter(java.util.Objects::nonNull).distinct().sorted().toList();
+            for (var photo : photos) {
+                if (jdbc.queryForList("SELECT id FROM media_asset WHERE id=? FOR KEY SHARE",
+                        String.class, photo.substring(7, 71)).isEmpty())
+                    throw new PublicationException(PublicationException.Reason.INVALID_INPUT,
+                            "An author photograph is no longer available. Upload it again or remove it.");
+            }
+        }
         return jdbc.update("UPDATE publication_settings SET content=content || ?::jsonb,version=version+1,updated_at=? WHERE id=1 AND version=?",
                 content(input),Timestamp.from(now),input.version())==1;
     }

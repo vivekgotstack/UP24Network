@@ -1,11 +1,46 @@
 'use client';
 
 import { Tabs } from 'radix-ui';
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { motion, useReducedMotion } from 'framer-motion';
 import type { HoroscopeEdition } from '@/lib/horoscope';
 import { dailyLuckyDetails, zodiacFor, zodiacSigns } from '@/lib/zodiac';
 import { ZodiacArt } from '@/components/zodiac-art';
 import { copy, type SiteLocale } from '@/lib/locale';
+
+// A tab or WebView can outlive its server-rendered Indian edition.
+export function RashifalRefresh({ date }: { date?: string }) {
+  const router = useRouter();
+  useEffect(() => {
+    const retry = 10 * 60_000;
+    let due = date ? Date.parse(`${date}T00:00:00+05:30`) + 86_400_000 : Date.now() + retry;
+    if (!Number.isFinite(due)) return;
+    let timer: number;
+    function check() {
+      window.clearTimeout(timer);
+      if (document.hidden || !navigator.onLine) return;
+      const now = Date.now();
+      if (now >= due) {
+        // The feed normally arrives shortly after midnight. Avoid tight retries.
+        due = now + retry;
+        router.refresh();
+      }
+      timer = window.setTimeout(check, Math.min(due - now, 86_400_000));
+    }
+    check();
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('pageshow', check);
+    window.addEventListener('online', check);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('pageshow', check);
+      window.removeEventListener('online', check);
+    };
+  }, [date, router]);
+  return null;
+}
 
 export function RashifalReadings({
   edition,

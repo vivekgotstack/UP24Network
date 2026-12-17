@@ -8,6 +8,7 @@ import type { SiteLocale } from '@/lib/locale';
 import { getReaderLocale } from '@/lib/reader-locale';
 import { brand } from '@/lib/brand';
 
+export type AuthorProfile = { byline: string; bio: string; photo?: string | null };
 export type PublicationSettings = {
   tagline: string;
   announcementEnabled: boolean;
@@ -19,6 +20,7 @@ export type PublicationSettings = {
   showAirQuality: boolean;
   homepageAirQualityCities: string[];
   breakingTicker?: string;
+  authorProfiles?: AuthorProfile[];
   grievanceOfficerName?: string | null;
   grievanceEmail?: string | null;
   version: number;

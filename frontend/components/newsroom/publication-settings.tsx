@@ -2,11 +2,13 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { AdminWorkspace } from '@/components/newsroom/admin-workspace';
+import { MediaUpload } from '@/components/newsroom/media-upload';
+import { LoadingRows } from '@/components/page-skeleton';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useSession, useNewsroomResource } from '@/lib/session';
 import { cms } from '@/lib/cms';
-import type { PublicationSettings } from '@/lib/publication-api';
+import type { AuthorProfile, PublicationSettings } from '@/lib/publication-api';
 import styles from './publication-admin.module.css';
 
 type AirQualityLocation = { key: string; name: string };
@@ -24,10 +26,15 @@ function SettingsForm({
 }) {
   const [draft, setDraft] = useState(initial);
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [reload, setReload] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState('');
+  const profiles = draft.authorProfiles ?? [];
+  function updateProfile(index: number, patch: Partial<AuthorProfile>) {
+    set('authorProfiles', profiles.map((profile, i) => i === index ? { ...profile, ...patch } : profile));
+  }
   useEffect(() => {
     if (!dirty) return;
     const prevent = (event: BeforeUnloadEvent) => {
@@ -44,6 +51,7 @@ function SettingsForm({
   }
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy || uploading) return;
     setBusy(true);
     setError('');
     setFeedback('');
@@ -68,13 +76,13 @@ function SettingsForm({
     <>
       <form className={styles.form} onSubmit={save} aria-busy={busy}>
         <div className={styles.actions}>
-          <Button type="submit" disabled={busy || !dirty}>
+          <Button type="submit" disabled={busy || uploading || !dirty}>
             {busy ? 'Saving…' : 'Save settings'}
           </Button>
           <Button
             type="button"
             variant="outline"
-            disabled={busy}
+            disabled={busy || uploading}
             onClick={() =>
               dirty
                 ? setReload(true)
@@ -119,6 +127,51 @@ function SettingsForm({
             />
           </label>
           <p>The official TheMorningExpress logo stays the masthead mark.</p>
+        </fieldset>
+        <fieldset className={styles.card} disabled={busy || uploading}>
+          <h2>Author profiles</h2>
+          <p>Use the public byline printed on the article. The introduction and optional photo will appear on all reports with that byline.</p>
+          {profiles.map((profile, index) => (
+            <details key={index} className={styles.profile} open={!initial.authorProfiles?.[index]}>
+              <summary>{profile.byline || 'New author'}</summary>
+              <div className={styles.grid}>
+                <div className={styles.profileFields}>
+                  <label>
+                    Public byline
+                    <input required maxLength={100} value={profile.byline}
+                      onChange={(event) => updateProfile(index, { byline: event.target.value })} />
+                  </label>
+                  <label>
+                    Short introduction (up to 320 characters)
+                    <textarea required maxLength={320} value={profile.bio}
+                      onChange={(event) => updateProfile(index, { bio: event.target.value })} />
+                  </label>
+                </div>
+                <div className={styles.profileFields}>
+                  {profile.photo && (
+                    <div className={styles.actions}>
+                      <img src={profile.photo} width={64} height={64} alt="Author preview" />
+                      <Button type="button" variant="outline" onClick={() => updateProfile(index, { photo: null })}>
+                        Remove photo
+                      </Button>
+                    </div>
+                  )}
+                  <MediaUpload keepInLibrary onBusyChange={setUploading}
+                    onUploaded={({ url }) => updateProfile(index, { photo: url })} />
+                </div>
+              </div>
+              <Button type="button" variant="outline"
+                onClick={() => set('authorProfiles', profiles.filter((_, i) => i !== index))}>
+                Remove profile
+              </Button>
+            </details>
+          ))}
+          <div className={styles.actions}>
+            <Button type="button" variant="outline" disabled={profiles.length >= 100}
+              onClick={() => set('authorProfiles', [...profiles, { byline: '', bio: '' }])}>
+              Add author
+            </Button>
+          </div>
         </fieldset>
         <fieldset className={styles.card} disabled={busy}>
           <h2>Public grievance contact</h2>
@@ -247,7 +300,7 @@ function SettingsForm({
           <p>These display settings do not change the separately controlled import schedules.</p>
         </fieldset>
         <div className={styles.actions}>
-          <Button type="submit" disabled={busy || !dirty}>
+          <Button type="submit" disabled={busy || uploading || !dirty}>
             {busy ? 'Saving…' : 'Save settings'}
           </Button>
         </div>
@@ -290,7 +343,7 @@ export function PublicationSettingsPanel() {
           Control the publication identity, reader notices and front-page sections. Changes apply
           across the website after saving.
         </p>
-        {settings.isLoading && <p role="status">Loading publication settings…</p>}
+        {settings.isLoading && <LoadingRows label="Loading publication settings…" />}
         {settings.error && (
           <p role="alert" className={`${styles.feedback} ${styles.error}`}>
             {settings.error.message}

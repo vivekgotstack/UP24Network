@@ -35,6 +35,10 @@ class PublicationService implements Publication {
     }
     @Transactional @Override public Settings saveSettings(SettingsInput input) {
         validate(input);
+        var profiles = input.authorProfiles();
+        if (profiles != null && profiles.stream().map(profile -> profile.byline().toLowerCase(java.util.Locale.ROOT))
+                .distinct().count() != profiles.size())
+            throw new PublicationException(INVALID_INPUT, "Use a unique public byline for each author profile.");
         if (input.announcementEnabled() && input.announcement().isBlank())
             throw new PublicationException(INVALID_INPUT,"Add announcement text before enabling the announcement.");
         var cities = input.homepageAirQualityCities();
