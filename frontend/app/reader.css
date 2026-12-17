@@ -756,6 +756,12 @@
     background: var(--surface);
     font: 700 19px var(--serif);
   }
+  .author-avatar img {
+    width: 100%;
+    height: 100%;
+    border-radius: 6px;
+    object-fit: contain;
+  }
   .article-byline p {
     margin-top: 4px;
     color: var(--muted);
@@ -875,12 +881,34 @@
     overflow-wrap: anywhere;
   }
   .article-author h2 {
-    margin-bottom: 5px;
     font: 600 14px/1.5 var(--sans);
     color: var(--muted);
   }
   .article-author h3 {
     font: 700 clamp(19px, 3vw, 23px)/1.5 var(--serif);
+  }
+  .author-identity {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .author-identity .author-avatar {
+    width: 52px;
+    height: 52px;
+    background: var(--surface-raised);
+  }
+  .author-intro summary {
+    width: fit-content;
+    padding-block: 12px;
+    color: var(--edition-accent);
+    cursor: pointer;
+    font: 600 15px/1.4 var(--sans);
+  }
+  .author-intro {
+    border-bottom: 1px solid var(--line);
+  }
+  .author-intro p {
+    padding-bottom: 14px;
   }
   .article-author p,
   .article-author ul {

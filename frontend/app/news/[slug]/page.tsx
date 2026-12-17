@@ -17,6 +17,7 @@ import { sectionHref, sectionTitle } from '@/lib/sections';
 import { newest } from '@/lib/news';
 import { copy, isSiteLocale } from '@/lib/locale';
 import { getReaderLocale } from '@/lib/reader-locale';
+import { getPublicationSettings } from '@/lib/publication-api';
 import { localizeArticle } from '@/lib/article-locale';
 import { canonicalReelUrl } from '@/lib/instagram';
 import { brand, isBrandPlaceholder } from '@/lib/brand';
@@ -29,6 +30,14 @@ type Props = {
 };
 const deskBylines = new Set(['TheMorningExpress Editorial Team', 'TheMorningExpress Desk']);
 const origin = process.env.SITE_URL ?? 'http://127.0.0.1:3000';
+
+function AuthorPortrait({ name, photo }: { name: string; photo?: string | null }) {
+  return (
+    <span className="author-avatar" aria-hidden="true">
+      {photo ? <img src={photo} width={52} height={52} alt="" /> : name.slice(0, 1)}
+    </span>
+  );
+}
 
 function articleCover({ image, youtubeId, videoUrl }: Article) {
   if (image && !isBrandPlaceholder(image)) return image;
@@ -102,10 +111,11 @@ export default async function ArticlePage({ params, searchParams }: Props) {
   const nonce = (await headers()).get('x-nonce') ?? undefined;
   const slug = decodeArticleSlug((await params).slug);
   if (!slug) notFound();
-  const [original, all, locale] = await Promise.all([
+  const [original, all, locale, settings] = await Promise.all([
     getArticle(slug),
     getArticles(),
     getReaderLocale(),
+    getPublicationSettings(),
   ]);
   if (!original) notFound();
   const article = localizeArticle(original, locale);
@@ -117,13 +127,22 @@ export default async function ArticlePage({ params, searchParams }: Props) {
   const reelUrl = canonicalReelUrl(article.reelUrl);
   const byline = article.author.trim();
   const isDeskByline = deskBylines.has(byline);
+  const authorKey = byline.toLowerCase();
+  const profile = settings.authorProfiles?.find((item) => item.byline.toLowerCase() === authorKey);
   const otherReports = newest(all).filter((report) => report.slug !== slug);
   const authorReports = byline
     ? otherReports
-        .filter((report) => report.author.trim() === byline)
+        .filter((report) => report.author.trim().toLowerCase() === authorKey)
         .slice(0, 2)
         .map((report) => localizeArticle(report, locale))
     : [];
+  const coverage = [...new Set([article, ...authorReports].map((report) => sectionTitle(report.category, locale)))];
+  const topics = new Intl.ListFormat(locale, { type: 'conjunction' }).format(coverage);
+  const intro = profile?.bio || copy(
+    locale,
+    `${brand.displayName} में ${byline} की हाल की रिपोर्टिंग में ${topics} से जुड़ी खबरें शामिल हैं।`,
+    `${byline}’s recent reporting for ${brand.displayName} includes coverage of ${topics}.`,
+  );
   const related = otherReports
     .filter((report) => !authorReports.some((authorReport) => authorReport.slug === report.slug))
     .sort(
@@ -149,7 +168,12 @@ export default async function ArticlePage({ params, searchParams }: Props) {
     articleSection: article.category,
     keywords: tags.length ? tags : undefined,
     mainEntityOfPage: new URL(`/news/${article.slug}`, origin).href,
-    author: { '@type': isDeskByline ? 'Organization' : 'Person', name: article.author },
+    author: {
+      '@type': isDeskByline ? 'Organization' : 'Person',
+      name: byline,
+      description: profile?.bio,
+      image: profile?.photo ? new URL(profile.photo, origin).href : undefined,
+    },
     publisher: {
       '@id': new URL('/#publisher', origin).href,
       '@type': 'NewsMediaOrganization',
@@ -183,9 +207,7 @@ export default async function ArticlePage({ params, searchParams }: Props) {
               {article.summary}
             </p>
             <div className="article-byline">
-              <span className="author-avatar" aria-hidden="true">
-                {article.author.slice(0, 1)}
-              </span>
+              <AuthorPortrait name={byline} photo={profile?.photo} />
               <div>
                 <strong lang={textLanguage(byline)}>
                   <Link href="#about-the-author">{byline}</Link>
@@ -325,9 +347,14 @@ export default async function ArticlePage({ params, searchParams }: Props) {
             id="about-the-author"
             aria-labelledby="article-author-heading"
           >
-            <h2 id="article-author-heading">{copy(locale, 'लेखक के बारे में', 'About the author')}</h2>
-            <h3 lang={textLanguage(byline)}>{byline}</h3>
-            {isDeskByline && (
+            <div className="author-identity">
+              <AuthorPortrait name={byline} photo={profile?.photo} />
+              <div>
+                <h2 id="article-author-heading">{copy(locale, 'लेखक के बारे में', 'About the author')}</h2>
+                <h3 lang={textLanguage(byline)}>{byline}</h3>
+              </div>
+            </div>
+            {isDeskByline && !profile ? (
               <p>
                 {copy(
                   locale,
@@ -338,6 +365,11 @@ export default async function ArticlePage({ params, searchParams }: Props) {
                   {copy(locale, 'संपादकीय मानक', 'Editorial standards')}
                 </Link>
               </p>
+            ) : (
+              <details className="author-intro">
+                <summary>{copy(locale, 'लेखक का परिचय', 'More about the author')}</summary>
+                <p lang={textLanguage(intro)}>{intro}</p>
+              </details>
             )}
             {authorReports.length > 0 ? (
               <ul aria-label={copy(locale, 'लेखक की अन्य खबरें', 'More from this author')}>
