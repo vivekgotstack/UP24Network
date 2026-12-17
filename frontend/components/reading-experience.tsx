@@ -3,6 +3,7 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { Bookmark, Share2, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { SocialIcon } from '@/components/social-icon';
 import { openNativeReaderAction } from '@/lib/android-shell';
 import { useSavedStories, type SavedStory } from '@/lib/saved-stories';
 import { copy, type SiteLocale } from '@/lib/locale';
@@ -23,6 +24,7 @@ export function ReadingExperience({
   const [notice, setNotice] = useState('');
   const { stories, toggle } = useSavedStories();
   const saved = stories.some((item) => item.slug === story.slug);
+  const whatsAppLabel = copy(locale, 'व्हाट्सऐप पर साझा करें', 'Share on WhatsApp');
   async function share() {
     const data = { title: story.title, url: new URL(sharePath, window.location.origin).href };
     try {
@@ -92,11 +94,18 @@ export function ReadingExperience({
             <Share2 size={15} aria-hidden="true" />
             {copy(locale, 'साझा करें', 'Share')}
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => {
-            const url = new URL(sharePath, window.location.origin);
-            window.open(whatsAppShareUrl(url.href), '_blank', 'noopener,noreferrer');
-          }}>
-            {copy(locale, 'व्हाट्सऐप', 'WhatsApp')}
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="text-[var(--positive-ink)] pointer-coarse:min-w-11"
+            aria-label={whatsAppLabel}
+            title={whatsAppLabel}
+            onClick={() => {
+              const url = new URL(sharePath, window.location.origin);
+              window.open(whatsAppShareUrl(url.href), '_blank', 'noopener,noreferrer');
+            }}
+          >
+            <SocialIcon name="WhatsApp" />
           </Button>
           <Button variant="ghost" size="sm" onClick={() => {
             if (!openNativeReaderAction({ type: 'print', title: story.title })) window.print();

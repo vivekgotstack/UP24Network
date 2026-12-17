@@ -6,7 +6,7 @@ import { redirect } from 'next/navigation';
 import { SiteHeader } from '@/components/site-header';
 import { StoryCard } from '@/components/story-card';
 import { BreakingNewsTicker } from '@/components/breaking-news-ticker';
-import { getArticlePage } from '@/lib/articles';
+import { getArticlePage, type Article } from '@/lib/articles';
 import { localizeArticle } from '@/lib/article-locale';
 import {
   homeLeadScope,
@@ -21,7 +21,7 @@ import { AirQualityStrip } from '@/components/air-quality-strip';
 import { CricketScoreboard } from '@/components/cricket-scoreboard';
 import { TrendingReels } from '@/components/trending-reels';
 import { getPublicationSettings } from '@/lib/publication-api';
-import { copy } from '@/lib/locale';
+import { copy, type SiteLocale } from '@/lib/locale';
 import { getReaderLocale } from '@/lib/reader-locale';
 import { brand } from '@/lib/brand';
 import { getPublicationChannels } from '@/lib/publication-channels';
@@ -30,6 +30,13 @@ import { OfficialYouTubeFeed } from '@/components/official-youtube-feed';
 
 export const dynamic = 'force-dynamic';
 const origin = process.env.SITE_URL ?? 'http://127.0.0.1:3000';
+
+function tickerHeadline(article: Article, locale: SiteLocale) {
+  return {
+    text: localizeArticle(article, locale).title,
+    href: `/news/${encodeURIComponent(article.slug)}`,
+  };
+}
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getReaderLocale();
@@ -65,15 +72,24 @@ export default async function Home({
   if (typeof filters.category === 'string' && newsSections.some((s) => s.name === filters.category))
     redirect(sectionHref(filters.category));
   if (filters.view === 'latest') redirect('/latest');
-  const [written, settings, locale, requestHeaders] = await Promise.all([
+  const settingsRequest = getPublicationSettings();
+  const localeRequest = getReaderLocale();
+  const tickerRequest = Promise.all([settingsRequest, localeRequest]).then(async ([settings, locale]) => {
+    const legacy = settings.breakingTicker?.trim();
+    const custom = settings.breakingHeadlines ?? (legacy ? [legacy] : []);
+    if (custom.length) return custom.map((text) => ({ text }));
+    const breaking = await getArticlePage({ breakingOnly: true, size: 3 }).catch(() => null);
+    return breaking?.items.map((article) => tickerHeadline(article, locale)) ?? [];
+  });
+  const [written, settings, locale, requestHeaders, headlines] = await Promise.all([
     getArticlePage({ writtenOnly: true, leadSection: homeLeadScope, size: 48 }),
-    getPublicationSettings(),
-    getReaderLocale(),
+    settingsRequest,
+    localeRequest,
     headers(),
+    tickerRequest,
   ]);
   const [lead, ...remaining] = written.items;
-  const tickerOverride = settings.breakingTicker?.trim();
-  const tickerText = tickerOverride || (lead && localizeArticle(lead, locale).title);
+  const tickerItems = headlines.length ? headlines : lead ? [tickerHeadline(lead, locale)] : [];
   const briefCount = Math.min(3, Math.floor(remaining.length / 2));
   const recent = remaining.slice(0, briefCount);
   const published = remaining.slice(briefCount, briefCount + 6);
@@ -129,12 +145,8 @@ export default async function Home({
     <>
       <SiteHeader home />
       <main id="main-content" className="news-home">
-        {tickerText && (
-          <BreakingNewsTicker
-            text={tickerText}
-            articleHref={!tickerOverride && lead ? `/news/${encodeURIComponent(lead.slug)}` : undefined}
-            locale={locale}
-          />
+        {tickerItems.length > 0 && (
+          <BreakingNewsTicker headlines={tickerItems} locale={locale} />
         )}
         <header className="edition-heading" id="stories">
           <h1>{copy(locale, 'आज की प्रमुख खबरें', 'Today’s Top Stories')}</h1>

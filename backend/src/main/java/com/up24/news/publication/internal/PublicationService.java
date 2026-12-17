@@ -55,14 +55,22 @@ class PublicationService implements Publication {
             throw new PublicationException(CONFLICT,"Settings changed in another window. Reload before saving again.");
         return repository.settings();
     }
-    @Transactional @Override public BreakingTicker saveBreakingTicker(BreakingTicker input) {
+    @Transactional @Override public BreakingTicker saveBreakingTicker(BreakingTickerInput input) {
         validate(input);
-        if (input.text().indexOf('\0') >= 0)
-            throw new PublicationException(INVALID_INPUT,"Remove invalid characters from the ticker text.");
-        if (!repository.updateBreakingTicker(input,clock.instant()))
-            throw new PublicationException(CONFLICT,"The publication settings changed. Reload the ticker before saving again.");
-        var updated = repository.settings();
-        return new BreakingTicker(updated.breakingTicker(), updated.version());
+        // Older editors echo the entire GET response when updating the text field.
+        List<String> headlines = input.headlines();
+        if (input.text() != null) {
+            String legacyText = input.text().strip();
+            headlines = legacyText.isEmpty() ? List.of() : List.of(legacyText);
+        }
+        if (headlines == null)
+            throw new PublicationException(INVALID_INPUT, "Provide the ticker headlines, or send an empty list to clear them.");
+        if (headlines.stream().anyMatch(headline -> headline.indexOf('\0') >= 0))
+            throw new PublicationException(INVALID_INPUT, "Remove invalid characters from the ticker headlines.");
+        var normalized = headlines.stream().map(String::strip).distinct().toList();
+        if (!repository.updateBreakingTicker(normalized, input.version(), clock.instant()))
+            throw new PublicationException(CONFLICT, "The publication settings changed. Reload the ticker before saving again.");
+        return repository.settings().ticker();
     }
     @Transactional @Override public Document savePage(String slug, DocumentInput input) {
         validate(input);

@@ -1,6 +1,7 @@
 package com.up24.news.publication;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.time.Instant;
@@ -19,10 +20,22 @@ public interface Publication {
     }
     record Settings(String tagline, boolean announcementEnabled, String announcement, String footerDescription,
                     boolean showRashifal, boolean showVideo, boolean showCricketScores, boolean showAirQuality,
-                    List<String> homepageAirQualityCities, String breakingTicker,
+                    List<String> homepageAirQualityCities, List<String> breakingHeadlines,
                     String grievanceOfficerName, String grievanceEmail, List<AuthorProfile> authorProfiles,
-                    long version, Instant updatedAt) {}
-    record BreakingTicker(@NotNull @Size(max=240) String text, @NotNull @PositiveOrZero Long version) {}
+                    long version, Instant updatedAt) {
+        @JsonProperty("breakingTicker")
+        public String breakingTicker() {
+            return breakingHeadlines.isEmpty() ? "" : breakingHeadlines.getFirst();
+        }
+
+        public BreakingTicker ticker() {
+            return new BreakingTicker(breakingTicker(), breakingHeadlines, version);
+        }
+    }
+    record BreakingTicker(String text, List<String> headlines, long version) {}
+    record BreakingTickerInput(@Size(max=240) String text,
+                               @Size(max=3) List<@NotBlank @Size(max=240) String> headlines,
+                               @NotNull @PositiveOrZero Long version) {}
     record SettingsInput(@NotBlank @Size(max=160) String tagline, @NotNull Boolean announcementEnabled,
                          @NotNull @Size(max=400) String announcement, @NotNull @Size(max=600) String footerDescription,
                          @NotNull Boolean showRashifal, @NotNull Boolean showVideo,
@@ -49,7 +62,7 @@ public interface Publication {
                          @NotNull @PositiveOrZero Long version) {}
     Settings settings();
     Settings saveSettings(SettingsInput input);
-    BreakingTicker saveBreakingTicker(BreakingTicker input);
+    BreakingTicker saveBreakingTicker(BreakingTickerInput input);
     List<Document> pages();
     List<PageLink> navigation();
     Optional<Document> page(String slug);

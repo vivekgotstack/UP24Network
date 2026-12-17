@@ -4,39 +4,26 @@ import { Moon, Sun } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
 import { Button } from '@/components/ui/button';
 import { copy, type SiteLocale } from '@/lib/locale';
-import {
-  parseThemePreference,
-  systemColourScheme,
-  themePreferenceEvent,
-  themePreferenceKey,
-} from '@/lib/theme';
+import { themePreferenceEvent, themePreferenceKey, type ThemeMode } from '@/lib/theme';
 import styles from './theme-switcher.module.css';
 
-type ThemeMode = 'light' | 'dark';
-
 function subscribe(notify: () => void) {
-  const system = window.matchMedia(systemColourScheme);
   window.addEventListener(themePreferenceEvent, notify);
   window.addEventListener('storage', notify);
-  system.addEventListener('change', notify);
   return () => {
     window.removeEventListener(themePreferenceEvent, notify);
     window.removeEventListener('storage', notify);
-    system.removeEventListener('change', notify);
   };
 }
 
 function snapshot(): ThemeMode {
-  const preference = parseThemePreference(document.documentElement.dataset.themePreference);
-  if (preference !== 'system') return preference;
-  return window.matchMedia(systemColourScheme).matches ? 'dark' : 'light';
+  return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
 }
 
 const serverSnapshot = (): ThemeMode => 'light';
 
 function applyTheme(mode: ThemeMode) {
   const root = document.documentElement;
-  root.dataset.themePreference = mode;
   root.dataset.theme = mode;
   try {
     localStorage.setItem(themePreferenceKey, mode);

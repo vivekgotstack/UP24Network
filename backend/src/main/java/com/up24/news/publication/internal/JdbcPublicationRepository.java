@@ -34,16 +34,23 @@ class JdbcPublicationRepository implements PublicationRepository {
     }
     @Override public Settings settings() {
         return jdbc.queryForObject("""
-                SELECT content - 'breakingTicker' AS content, COALESCE(content->>'breakingTicker','') AS breaking_ticker,
+                SELECT content - 'breakingTicker' - 'breakingHeadlines' AS content,
+                       COALESCE(content->>'breakingTicker','') AS legacy_ticker,
+                       content->>'breakingHeadlines' AS breaking_headlines,
                        version,updated_at FROM publication_settings WHERE id=1
                 """, (row,index) -> {
             try {
                 var input=json.readValue(row.getString("content"),SettingsInput.class);
+                String storedHeadlines = row.getString("breaking_headlines");
+                String legacyText = row.getString("legacy_ticker").strip();
+                List<String> headlines = storedHeadlines == null
+                        ? (legacyText.isEmpty() ? List.of() : List.of(legacyText))
+                        : json.readerForListOf(String.class).readValue(storedHeadlines);
                 return new Settings(input.tagline(),input.announcementEnabled(),input.announcement(),input.footerDescription(),
                         input.showRashifal(),input.showVideo(),!Boolean.FALSE.equals(input.showCricketScores()),
                         !Boolean.FALSE.equals(input.showAirQuality()),
                         input.homepageAirQualityCities() == null ? List.of() : input.homepageAirQualityCities(),
-                        row.getString("breaking_ticker"),
+                        headlines,
                         input.grievanceOfficerName(),input.grievanceEmail(),
                         input.authorProfiles() == null ? List.of() : input.authorProfiles(),
                         row.getLong("version"),row.getTimestamp("updated_at").toInstant());
@@ -75,11 +82,11 @@ class JdbcPublicationRepository implements PublicationRepository {
         return jdbc.update("UPDATE publication_settings SET content=content || ?::jsonb,version=version+1,updated_at=? WHERE id=1 AND version=?",
                 content(input),Timestamp.from(now),input.version())==1;
     }
-    @Override public boolean updateBreakingTicker(BreakingTicker input, Instant now) {
+    @Override public boolean updateBreakingTicker(List<String> headlines, long version, Instant now) {
         return jdbc.update("""
-                UPDATE publication_settings SET content=content || jsonb_build_object('breakingTicker', CAST(? AS text)),
+                UPDATE publication_settings SET content=jsonb_set(content - 'breakingTicker', '{breakingHeadlines}', CAST(? AS jsonb)),
                     version=version+1,updated_at=? WHERE id=1 AND version=?
-                """, input.text().strip(), Timestamp.from(now), input.version())==1;
+                """, json.valueToTree(headlines).toString(), Timestamp.from(now), version)==1;
     }
     @Override public boolean updatePage(String slug, DocumentInput input, Instant now) {
         return jdbc.update("UPDATE publication_page SET content=?::jsonb,version=version+1,updated_at=? WHERE slug=? AND version=?",

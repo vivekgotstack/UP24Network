@@ -62,7 +62,15 @@ class EditorialWorkflowTest {
     @Test void verifiedEditorsCanSetAndClearTheBreakingTicker() throws Exception {
         String endpoint = "/api/admin/publication/breaking-ticker";
         long version = jdbc.queryForObject("SELECT version FROM publication_settings WHERE id=1", Long.class);
-        String update = json.writeValueAsString(Map.of("text", "  नई सूचना  ", "version", version));
+        jdbc.update("""
+                UPDATE publication_settings
+                SET content=jsonb_set(content - 'breakingHeadlines', '{breakingTicker}', to_jsonb(CAST(? AS text)))
+                WHERE id=1
+                """, "पहले की सूचना");
+        mvc.perform(get(endpoint).with(user(editor.email())).with(verified(editor.email())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.headlines[0]").value("पहले की सूचना"));
+        String update = json.writeValueAsString(Map.of("text", "  नई सूचना  ", "version", version,
+                "headlines", List.of("पहले की सूचना")));
         mvc.perform(put(endpoint).with(user(reporter.email())).with(verified(reporter.email())).with(csrf())
                         .contentType("application/json").content(update))
                 .andExpect(status().isForbidden());
@@ -76,8 +84,22 @@ class EditorialWorkflowTest {
                 .andExpect(status().isConflict());
         mvc.perform(put(endpoint).with(user(editor.email())).with(verified(editor.email())).with(csrf())
                         .contentType("application/json")
-                        .content(json.writeValueAsString(Map.of("text", "", "version", version + 1))))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.text").value(""));
+                        .content(json.writeValueAsString(Map.of("headlines", List.of("A", "B", "C", "D"),
+                                "version", version + 1))))
+                .andExpect(status().isBadRequest());
+        var headlines = List.of("नई सूचना", "अगली खबर", "तीसरी खबर");
+        mvc.perform(put(endpoint).with(user(editor.email())).with(verified(editor.email())).with(csrf())
+                        .contentType("application/json")
+                        .content(json.writeValueAsString(Map.of("headlines", headlines, "version", version + 1))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.headlines").value(headlines));
+        mvc.perform(get("/api/publication/settings"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.breakingHeadlines").value(headlines));
+        mvc.perform(put(endpoint).with(user(editor.email())).with(verified(editor.email())).with(csrf())
+                        .contentType("application/json")
+                        .content(json.writeValueAsString(Map.of("headlines", List.of(), "version", version + 2))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.headlines").isEmpty())
+                .andExpect(jsonPath("$.text").value(""));
     }
 
     @Test void editorCanPreviewAndReleaseWithOptionalFieldsAndDailyPlacement() throws Exception {

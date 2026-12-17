@@ -56,7 +56,12 @@ function SettingsForm({
     setError('');
     setFeedback('');
     try {
-      const { updatedAt: _updatedAt, breakingTicker: _breakingTicker, ...input } = draft;
+      const {
+        updatedAt: _updatedAt,
+        breakingTicker: _breakingTicker,
+        breakingHeadlines: _breakingHeadlines,
+        ...input
+      } = draft;
       const saved = await cms<PublicationSettings>('admin/publication/settings', 'PUT', {
         ...input,
         grievanceOfficerName: input.grievanceOfficerName?.trim() ?? '',

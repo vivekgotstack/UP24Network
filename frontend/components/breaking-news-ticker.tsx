@@ -8,33 +8,31 @@ import { copy, type SiteLocale } from '@/lib/locale';
 import { breakingNewsSection, sectionHref, sectionTitle } from '@/lib/sections';
 
 export function BreakingNewsTicker({
-  text,
-  articleHref,
+  headlines,
   locale,
 }: {
-  text: string;
-  articleHref?: string;
+  headlines: { text: string; href?: string }[];
   locale: SiteLocale;
 }) {
-  const viewport = useRef<HTMLAnchorElement>(null);
-  const message = useRef<HTMLElement>(null);
+  const viewport = useRef<HTMLDivElement>(null);
+  const firstGroup = useRef<HTMLSpanElement>(null);
   const [layout, setLayout] = useState({ step: 0, copies: 0 });
   const [paused, setPaused] = useState(false);
 
   useEffect(() => {
-    const link = viewport.current;
-    const item = message.current;
-    if (!link || !item) return;
+    const container = viewport.current;
+    const item = firstGroup.current;
+    if (!container || !item) return;
     function measure() {
-      if (!link || !item) return;
+      if (!container || !item) return;
       const step = item.getBoundingClientRect().width;
-      const copies = step ? Math.ceil(link.clientWidth / step) : 0;
+      const copies = step ? Math.ceil(container.clientWidth / step) : 0;
       setLayout((previous) =>
         previous.step === step && previous.copies === copies ? previous : { step, copies },
       );
     }
     const observer = new ResizeObserver(measure);
-    observer.observe(link);
+    observer.observe(container);
     observer.observe(item);
     return () => observer.disconnect();
   }, []);
@@ -50,11 +48,10 @@ export function BreakingNewsTicker({
       <Link className="edition-ticker-label" href={section}>
         {label}
       </Link>
-      <Link href={articleHref ?? section} className="edition-ticker-window" ref={viewport}>
+      <div className="edition-ticker-window" ref={viewport}>
         <span
           className="edition-ticker-track"
           data-moving={layout.copies > 0}
-          lang={textLanguage(text)}
           style={
             {
               '--ticker-distance': `${-layout.step}px`,
@@ -62,14 +59,24 @@ export function BreakingNewsTicker({
             } as CSSProperties
           }
         >
-          <bdi ref={message}>{text}</bdi>
-          {Array.from({ length: layout.copies }, (_, index) => (
-            <bdi key={index} aria-hidden="true">
-              {text}
-            </bdi>
+          {Array.from({ length: layout.copies + 1 }, (_, index) => (
+            <span
+              key={index}
+              className="edition-ticker-group"
+              ref={index === 0 ? firstGroup : undefined}
+              aria-hidden={index > 0 ? true : undefined}
+            >
+              {headlines.map(({ text, href }) => (
+                <span className="edition-ticker-item" key={href ?? text}>
+                  <Link href={href ?? section} tabIndex={index > 0 ? -1 : undefined}>
+                    <bdi lang={textLanguage(text)}>{text}</bdi>
+                  </Link>
+                </span>
+              ))}
+            </span>
           ))}
         </span>
-      </Link>
+      </div>
       {layout.copies > 0 && (
         <button
           className="edition-ticker-control"

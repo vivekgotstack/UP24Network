@@ -20,6 +20,7 @@ export type PublicationSettings = {
   showAirQuality: boolean;
   homepageAirQualityCities: string[];
   breakingTicker?: string;
+  breakingHeadlines?: string[];
   authorProfiles?: AuthorProfile[];
   grievanceOfficerName?: string | null;
   grievanceEmail?: string | null;

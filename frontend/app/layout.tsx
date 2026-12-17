@@ -41,7 +41,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   await connection();
   const [locale, requestHeaders] = await Promise.all([getReaderLocale(), headers()]);
   return (
-    <html lang={locale} data-scroll-behavior="smooth" suppressHydrationWarning>
+    <html lang={locale} data-theme="light" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
         <ThemeBootstrap nonce={requestHeaders.get('x-nonce') ?? undefined} />
       </head>

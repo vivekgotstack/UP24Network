@@ -255,9 +255,11 @@ export default async function ArticlePage({ params, searchParams }: Props) {
               <div className="article-image">
                 {article.youtubeId ? (
                   <YouTubeStory
+                    id="report-video"
                     videoId={article.youtubeId}
                     title={article.title}
                     thumbnail={cover ?? article.image}
+                    locale={locale}
                   />
                 ) : article.videoUrl ? (
                   <VideoStory

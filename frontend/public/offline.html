@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="hi">
+<html lang="hi" data-theme="light">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -8,13 +8,14 @@
     <link rel="stylesheet" href="/brand/emblem.css">
     <script>
       try {
-        const theme = localStorage.getItem('up24.theme');
-        if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+        if (localStorage.getItem('up24.theme') === 'dark') {
+          document.documentElement.dataset.theme = 'dark';
+          document.querySelector('meta[name="theme-color"]').content = '#111923';
+        }
       } catch {}
     </script>
     <style>
-      html { color-scheme: light dark; }
-      html[data-theme="light"] { color-scheme: light; }
+      html { color-scheme: light; }
       html[data-theme="dark"] { color-scheme: dark; }
       body { margin: 0; background: light-dark(#faf9f6, #111923); color: light-dark(#15182a, #f6edf3); font: 18px/1.8 system-ui, sans-serif; min-height: 100svh; display: grid; place-items: center; }
       main { width: min(36rem, calc(100% - 3rem)); padding: 3rem 0; }

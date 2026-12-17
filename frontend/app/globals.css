@@ -59,7 +59,7 @@
 }
 
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   background: var(--paper);
   --ink: light-dark(#182330, #f3f0eb);
   --brand-navy: #071c36;
@@ -106,9 +106,6 @@
   --input: var(--line);
   --ring: var(--focus-outline);
   --muted-foreground: var(--muted);
-}
-:root[data-theme='light'] {
-  color-scheme: light;
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
