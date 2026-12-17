@@ -41,7 +41,7 @@ class ArticleReviewController {
     @PostMapping("/articles/editor-publication")
     @PreAuthorize("@access.hasAny('EDITOR')")
     ArticleDesk.Managed publishNewByEditor(@Valid @RequestBody NewPublication input) {
-        return service.publishNewByEditor(input.input(), access.current());
+        return service.publishNewByEditor(input, access.current());
     }
 
     @GetMapping("/article-reviews")

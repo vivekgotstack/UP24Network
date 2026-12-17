@@ -171,11 +171,9 @@ export default async function Home({
             <div className="edition-rail">
               {recent.length > 0 && (
                 <section className="edition-recent" aria-labelledby="recent-articles">
-                  <div className="section-heading">
-                    <h2 id="recent-articles">
-                      {copy(locale, 'सुर्खियों में', 'Also in the headlines')}
-                    </h2>
-                  </div>
+                  <h2 id="recent-articles" className="edition-recent-heading">
+                    {copy(locale, 'सुर्खियों में', 'Also in the headlines')}
+                  </h2>
                   {recent.map((article) => (
                     <StoryCard
                       key={article.slug}

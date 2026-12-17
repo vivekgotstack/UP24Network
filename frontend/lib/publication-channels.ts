@@ -1,22 +1,19 @@
 import 'server-only';
 
-const defaultWhatsAppChannel = 'https://whatsapp.com/channel/0029VbE4b8tKrWR1UpWYVY0N';
-
 const networks = [
-  ['WhatsApp', 'WHATSAPP_CHANNEL_URL', ['whatsapp.com', 'www.whatsapp.com']],
-  ['YouTube', 'YOUTUBE_CHANNEL_URL', ['youtube.com', 'www.youtube.com']],
-  ['Facebook', 'FACEBOOK_PAGE_URL', ['facebook.com', 'www.facebook.com']],
-  ['Instagram', 'INSTAGRAM_PROFILE_URL', ['instagram.com', 'www.instagram.com']],
-  ['X (Twitter)', 'X_PROFILE_URL', ['x.com', 'www.x.com', 'twitter.com', 'www.twitter.com']],
+  ['WhatsApp', 'WHATSAPP_CHANNEL_URL', 'https://whatsapp.com/channel/0029VbE4b8tKrWR1UpWYVY0N', ['whatsapp.com', 'www.whatsapp.com']],
+  ['YouTube', 'YOUTUBE_CHANNEL_URL', 'https://youtube.com/@MorningExpres', ['youtube.com', 'www.youtube.com']],
+  ['Facebook', 'FACEBOOK_PAGE_URL', 'https://facebook.com/up24network', ['facebook.com', 'www.facebook.com']],
+  ['Instagram', 'INSTAGRAM_PROFILE_URL', 'https://instagram.com/morningexpres', ['instagram.com', 'www.instagram.com']],
+  ['X (Twitter)', 'X_PROFILE_URL', 'https://x.com/Morning_Expres', ['x.com', 'www.x.com', 'twitter.com', 'www.twitter.com']],
 ] as const;
 
 export type SocialName = (typeof networks)[number][0];
 export type PublicationChannel = { name: SocialName; url: string };
 
 export function getPublicationChannels(): PublicationChannel[] {
-  return networks.flatMap(([name, key, hosts]) => {
-    const value = (process.env[key] ?? (name === 'WhatsApp' ? defaultWhatsAppChannel : '')).trim();
-    if (!value) return [];
+  return networks.flatMap(([name, key, fallback, hosts]) => {
+    const value = process.env[key]?.trim() || fallback;
     try {
       const url = new URL(value);
       if (

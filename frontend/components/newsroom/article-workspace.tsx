@@ -63,10 +63,12 @@ export function ArticleWorkspace({
   const resource = useNewsroomResource<DeskPage>(user, articlePagePath(filter, search, page));
   const rows = resource.data?.items ?? [];
   const administrator = user.role === 'ADMIN';
+  const editor = user.role === 'EDITOR';
+  const canManagePlacement = administrator || editor;
   const leads = useNewsroomResource<EditionLead[]>(
     user,
     editionLeadsPath,
-    administrator && !trashMode,
+    canManagePlacement && !trashMode,
   );
   const leadByScope = new Map(leads.data?.map(({ scope, articleId }) => [scope, articleId]));
   const refresh = () =>
@@ -145,7 +147,7 @@ export function ArticleWorkspace({
             disabled={busy || resource.isFetching || leads.isFetching}
             onClick={() => {
               void resource.refetch();
-              void leads.refetch();
+              if (canManagePlacement && !trashMode) void leads.refetch();
             }}
           >
             {resource.isFetching ? 'Refreshing…' : 'Refresh'}
@@ -160,7 +162,7 @@ export function ArticleWorkspace({
           )}
         </div>
       </div>
-      {!trashMode && (administrator || user.role === 'EDITOR') && <BreakingTickerEditor user={user} />}
+      {!trashMode && canManagePlacement && <BreakingTickerEditor user={user} />}
       {trashMode && (
         <p className="cms-muted">
           Withdrawn reports stay off the public site. Trashed reports can be restored or permanently
@@ -173,12 +175,12 @@ export function ArticleWorkspace({
           submissions are grouped into one daily batch for administrator review.
         </p>
       )}
-      {user.role === 'EDITOR' && (
+      {editor && (
         <p className="cms-muted">
-          Complete the reporting and verification checks to publish a draft or update a live report.
+          Preview and publish drafts or corrections from the editor.
         </p>
       )}
-      {administrator && !trashMode && (
+      {canManagePlacement && !trashMode && (
         <p className="cms-muted">
           Choose one homepage lead and one lead per section. Picks expire at midnight India time.
         </p>
@@ -343,9 +345,10 @@ export function ArticleWorkspace({
                 </p>
                 <div className="cms-row-actions">
                   {!trashMode && (
-                    <Button size="sm" variant="outline" asChild>
+                    <Button size="sm" variant={editor && row.status === 'DRAFT' ? 'default' : 'outline'} asChild>
                       <Link href={`${basePath}/articles/${row.id}`}>
-                        {user.role === 'REPORTER' && row.status === 'PUBLISHED'
+                        {editor && row.status === 'DRAFT' ? 'Edit & publish'
+                          : user.role === 'REPORTER' && row.status === 'PUBLISHED'
                           ? 'Propose update'
                           : 'Edit report'}
                       </Link>
@@ -376,12 +379,12 @@ export function ArticleWorkspace({
                       {row.status === 'PUBLISHED' ? 'Unpublish' : 'Publish'}
                     </Button>
                   )}
-                  {!trashMode && administrator && (
+                  {!trashMode && canManagePlacement && row.status === 'PUBLISHED' && (
                     <label className="cms-toggle">
                       <input
                         type="checkbox"
                         checked={row.article.breaking}
-                        disabled={busy || row.status !== 'PUBLISHED'}
+                        disabled={busy}
                         onChange={() =>
                           void action
                             .mutateAsync({
@@ -400,7 +403,7 @@ export function ArticleWorkspace({
                     </label>
                   )}
                   {!trashMode &&
-                    administrator &&
+                    canManagePlacement &&
                     row.status === 'PUBLISHED' &&
                     sections.includes(row.article.category) &&
                     !['Videos', 'Trending Reels', 'Rashifal'].includes(row.article.category) && (

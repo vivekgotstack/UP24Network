@@ -7,9 +7,11 @@ import type { ManagedArticle } from '@/lib/newsroom/types';
 export function ArticlePreview({
   row,
   basePath,
+  canPublish = false,
 }: {
   row: ManagedArticle;
   basePath: '/admin' | '/newsroom';
+  canPublish?: boolean;
 }) {
   return (
     <section>
@@ -18,8 +20,8 @@ export function ArticlePreview({
           <p className="eyebrow">PRIVATE EDITORIAL PREVIEW</p>
           <h2>Review the report</h2>
         </div>
-        <Link className="text-link" href={`${basePath}/articles/${row.id}`}>
-          Back to editor
+        <Link className="text-link" href={`${basePath}/articles/${row.id}${canPublish ? '#article-publish-actions' : ''}`}>
+          {canPublish ? 'Continue to publishing' : 'Back to editor'}
         </Link>
       </header>
       <p className="preview-status">

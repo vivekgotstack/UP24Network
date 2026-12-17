@@ -136,13 +136,9 @@
     border-inline-start: 1px solid var(--line);
     min-width: 0;
   }
-  .edition-recent > .section-heading {
-    margin-bottom: 0;
-    padding-bottom: 7px;
-    border-width: 1px;
-  }
-  .edition-recent > .section-heading h2 {
-    font-size: 21px;
+  .edition-recent-heading {
+    font: 700 clamp(20px, 1.8vw, 24px)/1.35 var(--serif);
+    padding-block-end: 7px;
   }
   .story-card-compact {
     display: flex;

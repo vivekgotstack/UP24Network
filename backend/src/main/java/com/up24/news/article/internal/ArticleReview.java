@@ -26,9 +26,11 @@ final class ArticleReview {
     record Submission(@NotNull @PositiveOrZero Long articleVersion, @NotNull @Valid ArticleDesk.Input input,
                       @Size(min = 20, max = 2000) String changeSummary,
                       @Size(min = 40, max = 4000) String verificationNotes,
-                      @NotNull @Valid Checks checks) {}
+                      @NotNull @Valid Checks checks, Placement placement) {}
 
-    record NewPublication(@NotNull @Valid ArticleDesk.Input input, @NotNull @Valid Checks checks) {}
+    record Placement(boolean breaking, boolean homeLead, boolean sectionLead) {}
+
+    record NewPublication(@NotNull @Valid ArticleDesk.Input input, @NotNull @Valid Checks checks, Placement placement) {}
 
     record Return(@NotBlank @Size(min = 12, max = 2000) String note) {}
 

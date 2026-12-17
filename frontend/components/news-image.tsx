@@ -36,6 +36,7 @@ export function NewsImage({
       unoptimized={src.startsWith('/media/')}
       alt={alt}
       fill
+      style={{ objectFit: 'contain' }}
       sizes={sizes}
       preload={priority}
       onError={() => setFailed(src)}

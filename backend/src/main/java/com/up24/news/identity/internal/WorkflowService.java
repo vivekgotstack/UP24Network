@@ -15,7 +15,11 @@ class WorkflowService implements WorkflowPolicies {
     private final Validator validator;
     WorkflowService(WorkflowStore store,Accounts accounts,Validator validator) { this.store=store; this.accounts=accounts; this.validator=validator; }
     @Override public Policy get(UUID id) {
-        return store.find(id).orElseGet(() -> new Policy(id,true,true,true,true,"Uttar Pradesh","",0));
+        return store.find(id).orElseGet(() -> {
+            boolean strict = accounts.find(id).map(account -> account.role() != Accounts.Role.EDITOR).orElse(true);
+            return new Policy(id, strict, strict, strict, strict, false, strict, strict,
+                    true, "Uttar Pradesh", "", 0);
+        });
     }
     @Transactional @Override public Policy save(UUID id,Input input) {
         if (!validator.validate(input).isEmpty()) throw new AccountException(AccountException.Reason.INVALID_INPUT,"Provide valid workflow settings.");

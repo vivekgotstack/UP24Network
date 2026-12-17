@@ -355,9 +355,9 @@ export function AdminConsole({
                       <li>
                         <span>03</span>
                         <div>
-                          <strong>{workspace === 'staff' ? 'Submit for approval' : 'Publish'}</strong>
+                          <strong>{user.role === 'REPORTER' ? 'Submit for approval' : 'Publish'}</strong>
                           <p>
-                            {workspace === 'staff'
+                            {user.role === 'REPORTER'
                               ? 'Add verification and rights evidence. Your requests enter one daily review batch for the administrator.'
                               : 'Publish from the article desk. Mark urgent stories as breaking.'}
                           </p>
@@ -469,8 +469,8 @@ export function AdminConsole({
                           )
                       : undefined
                   }
-                  onEditorPublish={user.role === 'EDITOR' ? (input) => act(async () => {
-                    const published = await articleDesk.releaseByEditor(effectiveId, input);
+                  onEditorPublish={user.role === 'EDITOR' ? (input, placement) => act(async () => {
+                    const published = await articleDesk.releaseByEditor(effectiveId, input, placement);
                     client.setQueryData(
                       ['newsroom', user.id, `admin/articles/${published.id}`],
                       published,
@@ -502,7 +502,7 @@ export function AdminConsole({
             ))}
           {section === 'preview' &&
             (row ? (
-              <ArticlePreview row={row} basePath={basePath} />
+              <ArticlePreview row={row} basePath={basePath} canPublish={user.role === 'EDITOR' && row.status === 'DRAFT'} />
             ) : (
               <section className="empty-state">
                 <h2>Preview not available.</h2>

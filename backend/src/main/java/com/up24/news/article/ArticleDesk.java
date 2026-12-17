@@ -15,7 +15,7 @@ public interface ArticleDesk {
                  @NotBlank @Size(max=2000) String summary,@NotBlank @Size(max=100) String category,
                  @Size(max=100) String city,@Size(max=2000) String image,@Size(max=500) String imageAlt,
                  @Size(max=2000) String videoUrl,@Pattern(regexp="^$|^[A-Za-z0-9_-]{11}$") String youtubeId,
-                 @NotBlank @Size(max=100000) String body,@PositiveOrZero Long version,
+                 @NotNull @Size(max=100000) String body,@PositiveOrZero Long version,
                  @Size(max=10000) String sourceNotes,
                  @Size(max=80) @Pattern(regexp="^$|[a-z]+(?:-[a-z]+)*") String region,
                  @Size(max=100) String byline,

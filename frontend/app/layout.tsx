@@ -1,4 +1,7 @@
 import type { Metadata, Viewport } from 'next';
+import type { CSSProperties } from 'react';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { connection } from 'next/server';
 import { headers } from 'next/headers';
 import './globals.css';
@@ -11,6 +14,8 @@ import { appIcons, brand } from '@/lib/brand';
 import { readerFeeds } from '@/lib/reader-feeds';
 
 const indexable = process.env.SITE_INDEXABLE === 'true';
+const logo = readFileSync(join(process.cwd(), 'public', brand.logoPath)).toString('base64');
+const brandStyle = { '--brand-logo-image': `url("data:image/webp;base64,${logo}")` } as CSSProperties;
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.SITE_URL ?? 'http://127.0.0.1:3000'),
   title: { default: `${brand.name} | खबर हमारी यकीन आपका`, template: `%s | ${brand.name}` },
@@ -40,7 +45,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <head>
         <ThemeBootstrap nonce={requestHeaders.get('x-nonce') ?? undefined} />
       </head>
-      <body id="top">
+      <body id="top" style={brandStyle}>
         <Providers>
           <AppFrame locale={locale} footer={<SiteFooter />}>
             {children}

@@ -21,9 +21,10 @@ class EditorialController {
     private final Access access;
     private final ArticleReviewService reviews;
     private final ArticleContinuationService continuations;
+    private final ArticleEditionLeads leads;
     EditorialController(ArticleDesk desk,Access access,ArticleReviewService reviews,
-                        ArticleContinuationService continuations) {
-        this.desk=desk; this.access=access; this.reviews=reviews; this.continuations=continuations;
+                        ArticleContinuationService continuations, ArticleEditionLeads leads) {
+        this.desk=desk; this.access=access; this.reviews=reviews; this.continuations=continuations; this.leads=leads;
     }
     @GetMapping List<ArticleDesk.Managed> list() {
         var actor=access.current();
@@ -51,7 +52,24 @@ class EditorialController {
         var actor=access.current();
         return actor.role()==Accounts.Role.ADMIN ? desk.save(id,input,actor.id(),actor.displayName()) : reviews.saveStaffDraft(id,input,actor);
     }
-    @PostMapping("/{id}/publication") @PreAuthorize("@access.hasAny('ADMIN')") ArticleDesk.Managed publish(@PathVariable UUID id,@Valid @RequestBody Publication input) {
-        return desk.publish(id,input.version(),input.published(),input.breaking(),access.current().id());
+    @PostMapping("/{id}/publication")
+    @PreAuthorize("@access.hasAny('ADMIN','EDITOR')")
+    ArticleDesk.Managed publish(@PathVariable UUID id, @Valid @RequestBody Publication input) {
+        var actor = access.current();
+        if (actor.role() == Accounts.Role.ADMIN)
+            return desk.publish(id, input.version(), input.published(), input.breaking(), actor.id());
+        if (!input.published()) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        return reviews.markBreaking(id, input.version(), input.breaking(), actor);
+    }
+
+    @GetMapping("/leads")
+    @PreAuthorize("@access.hasAny('ADMIN','EDITOR')")
+    List<ArticleEditionLeads.Lead> leads() { return leads.current(); }
+
+    @PutMapping("/{id}/lead")
+    @PreAuthorize("@access.hasAny('ADMIN','EDITOR')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void selectLead(@PathVariable UUID id, @Valid @RequestBody ArticleEditionLeads.Change input) {
+        leads.change(id, input);
     }
 }

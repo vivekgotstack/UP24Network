@@ -25,15 +25,18 @@ class ArticleReviewService {
     private final ArticleDailyReviewStore daily;
     private final Accounts accounts;
     private final WorkflowPolicies workflows;
+    private final ArticleEditionLeads leads;
 
     ArticleReviewService(ArticleDesk articles, ArticleLifecycleStore lifecycle, ArticleReviewStore requests,
-                         ArticleDailyReviewStore daily, Accounts accounts, WorkflowPolicies workflows) {
+                         ArticleDailyReviewStore daily, Accounts accounts, WorkflowPolicies workflows,
+                         ArticleEditionLeads leads) {
         this.articles = articles;
         this.lifecycle = lifecycle;
         this.requests = requests;
         this.daily = daily;
         this.accounts = accounts;
         this.workflows = workflows;
+        this.leads = leads;
     }
 
     StaffHistory history(UUID articleId, Accounts.Account actor) {
@@ -82,7 +85,7 @@ class ArticleReviewService {
         }
         var applied = articles.save(id, checked.input(), actor.id(), checked.article().article().author());
         if (checked.kind() == Kind.PUBLISH) {
-            applied = articles.publish(id, applied.version(), true, false, actor.id());
+            applied = release(applied, submission.placement(), actor.id());
         } else {
             lifecycle.creditUpdate(id, actor.displayName());
             applied = articles.find(id).orElseThrow(ArticleReviewService::missingArticle);
@@ -99,14 +102,37 @@ class ArticleReviewService {
     }
 
     @Transactional
-    public ArticleDesk.Managed publishNewByEditor(ArticleDesk.Input input, Accounts.Account actor) {
+    public ArticleDesk.Managed publishNewByEditor(NewPublication publication, Accounts.Account actor) {
+        var input = publication.input();
         if (input.version() != null) throw conflict("A new article cannot have a saved version.");
         ArticleFieldPolicy.verifyProposal(input);
         ReportingRequirements.submission(input, workflows.get(actor.id()), false);
         var draft = articles.save(null, input, actor.id(), actor.displayName());
-        var published = articles.publish(draft.id(), draft.version(), true, false, actor.id());
+        var published = release(draft, publication.placement(), actor.id());
         lifecycle.record(published.id(), "EDITOR_RELEASE", actor.id(), published.version());
         return published;
+    }
+
+    private ArticleDesk.Managed release(ArticleDesk.Managed draft, Placement placement, UUID actor) {
+        var published = articles.publish(draft.id(), draft.version(), true,
+                placement != null && placement.breaking(), actor);
+        if (placement != null) {
+            if (placement.homeLead()) leads.change(published.id(),
+                    new ArticleEditionLeads.Change(ArticleEditionLeads.Placement.HOME, true, published.version()));
+            if (placement.sectionLead()) leads.change(published.id(),
+                    new ArticleEditionLeads.Change(ArticleEditionLeads.Placement.SECTION, true, published.version()));
+        }
+        return published;
+    }
+
+    @Transactional
+    public ArticleDesk.Managed markBreaking(UUID id, long version, boolean breaking, Accounts.Account actor) {
+        lockArticle(id);
+        var article = readableArticle(id, actor);
+        if (!article.status().equals("PUBLISHED"))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Publish the report from its preview first.");
+        requireNoPending(id);
+        return articles.publish(id, version, true, breaking, actor.id());
     }
 
     private CheckedSubmission prepare(UUID id, Submission submission, Accounts.Account actor) {

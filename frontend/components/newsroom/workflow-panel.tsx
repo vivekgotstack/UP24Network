@@ -57,8 +57,7 @@ function EmployeeWorkflow({
         {account.enabled === false ? ' · Suspended' : ''}
       </p>
       <p>
-        Choose which additional checks this employee completes. The administrator reviews every
-        publication request and proposed update to a live story.
+        Checked fields are required for this employee to {account.role === 'EDITOR' ? 'publish' : 'submit a report for review'}.
       </p>
       {resource.error && (
         <p role="alert" className="inline-error">
@@ -76,8 +75,12 @@ function EmployeeWorkflow({
           {(
             [
               ['requireDateline', 'Require a location or dateline'],
-              ['requireSources', 'Require private reporting sources'],
+              ['requireSources', 'Require private source names and verification notes'],
+              ['requireEditorialContext', 'Require a detailed summary and minimum report length'],
+              ['requireEnglishTranslation', 'Require an English translation'],
+              ['requireTopicTags', 'Require at least two topic tags'],
               ['requireMedia', 'Require a photograph or video'],
+              ['requireMediaCredit', 'Require credit for any media used'],
               ['autofill', 'Allow metadata fetching and draft helpers'],
             ] as const
           ).map(([key, label]) => (
@@ -211,8 +214,7 @@ export function WorkflowPanel() {
         <section className="admin-card">
           <h2>Employee controls</h2>
           <p>
-            Set the reporting requirements for each editor and reporter. Staff submit the finished
-            copy and their verification notes to the review queue.
+            Select an editor or reporter to manage their reporting requirements.
           </p>
           <div className={styles.selector}>
             <form

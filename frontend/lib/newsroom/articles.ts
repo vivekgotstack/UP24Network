@@ -29,6 +29,7 @@ export type ArticleActivity = {
 };
 export type LifecycleAction = 'ARCHIVE' | 'TRASH' | 'RESTORE';
 export type LeadPlacement = 'HOME' | 'SECTION';
+export type PublicationPlacement = { breaking: boolean; homeLead: boolean; sectionLead: boolean };
 export type EditionLead = { scope: string; articleId: string };
 export const editionLeadsPath = 'admin/articles/leads';
 export function articlePagePath(status = 'ALL', q = '', page = 1, size = 20) {
@@ -53,10 +54,11 @@ export const articleDesk = {
       placement,
       selected,
     }),
-  releaseByEditor: (id: string | undefined, input: SaveArticle) =>
+  releaseByEditor: (id: string | undefined, input: SaveArticle, placement?: PublicationPlacement) =>
     cms<ManagedArticle>(id ? `admin/articles/${id}/editor-publication` : 'admin/articles/editor-publication', 'POST', {
       ...(id ? { articleVersion: input.version } : {}),
       input,
+      placement,
       checks: { factsVerified: true, rightsVerified: true, standardsVerified: true },
     }),
   lifecycle: (article: ManagedArticle, action: LifecycleAction) =>

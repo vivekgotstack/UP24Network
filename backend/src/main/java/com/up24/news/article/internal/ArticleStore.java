@@ -124,7 +124,10 @@ class ArticleStore implements ArticleDesk {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"The saved article version is required");
         UUID articleId=id==null?UUID.randomUUID():id;
         String slug=ArticleFieldPolicy.slug(input.slug());
-        String paragraphs=contentJson(ArticleFieldPolicy.paragraphs(input.body()));
+        var body = ArticleFieldPolicy.paragraphs(input.body());
+        if (body.isEmpty() && !TRENDING_REELS.equals(input.category()))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Add the report text.");
+        String paragraphs=contentJson(body);
         ArticleView.English translation = ArticleFieldPolicy.english(input.english());
         String english = translation == null ? null : contentJson(translation);
         String reel=ArticleFieldPolicy.reel(input);

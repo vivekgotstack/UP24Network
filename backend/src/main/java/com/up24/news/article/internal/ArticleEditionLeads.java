@@ -1,21 +1,17 @@
 package com.up24.news.article.internal;
 
-import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.UUID;
 
-@RestController
-@RequestMapping("/api/admin/articles")
-@PreAuthorize("@access.hasAny('ADMIN')")
+@Service
 class ArticleEditionLeads {
     static final String HOME = "@home";
     static final String EDITION_DAY = "(CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date";
@@ -29,7 +25,6 @@ class ArticleEditionLeads {
 
     ArticleEditionLeads(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
-    @GetMapping("/leads")
     List<Lead> current() {
         return jdbc.query("""
                 SELECT scope, article_id FROM article_edition_lead
@@ -40,10 +35,8 @@ class ArticleEditionLeads {
                 (row, index) -> new Lead(row.getString("scope"), row.getObject("article_id", UUID.class)), HOME);
     }
 
-    @PutMapping("/{id}/lead")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
     @Transactional
-    void change(@PathVariable UUID id, @Valid @RequestBody Change input) {
+    public void change(UUID id, Change input) {
         Candidate article = jdbc.query("""
                 SELECT category, version FROM article_record WHERE id = ? AND status = 'PUBLISHED'
                   AND published_at <= CURRENT_TIMESTAMP AND %s FOR UPDATE

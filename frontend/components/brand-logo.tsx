@@ -1,17 +1,7 @@
-import Image from 'next/image';
-import { brand } from '@/lib/brand';
-
-export function BrandLogo({ eager = false }: { eager?: boolean }) {
+export function BrandLogo() {
   return (
-    <span className="brand-wordmark">
-      <Image
-        src={brand.logoPath}
-        width={384}
-        height={384}
-        alt=""
-        unoptimized
-        loading={eager ? 'eager' : 'lazy'}
-      />
+    <span className="brand-wordmark" aria-hidden="true">
+      <span className="brand-emblem" />
     </span>
   );
 }

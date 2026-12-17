@@ -74,7 +74,7 @@ export function ArticleMediaFields({
         }
       />
       <span className="field-help">
-        {requireMediaCredit ? 'Required for review when this report includes media. ' : ''}
+        {requireMediaCredit ? 'Required when this report includes media. ' : 'Optional. '}
         {reelArticle
           ? 'Name the creator of the original Reel.'
           : 'Credit each asset that appears in the report.'}

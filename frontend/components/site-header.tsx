@@ -47,7 +47,7 @@ export async function SiteHeader({
       </div>
       <header className={`compact-header ${compact ? 'compact-header-minimal' : ''}`}>
         <Link className="brand-lockup" href="/" aria-label={copy(locale, 'द मॉर्निंग एक्सप्रेस मुख्य पृष्ठ', 'The Morning Express home')}>
-          <BrandLogo eager />
+          <BrandLogo />
           <div className="compact-brand-copy">
             <span className="compact-name">{copy(locale, 'द मॉर्निंग एक्सप्रेस', brand.displayName)}</span>
             {tagline && <p className="compact-tagline" lang={textLanguage(tagline)}>{tagline}</p>}

@@ -9,6 +9,7 @@ import {
 } from '@/components/newsroom/editorial-picker';
 import { ContinueStoryButton } from '@/components/newsroom/continue-story-button';
 import { ArticleMediaFields } from '@/components/newsroom/article-media-fields';
+import { EditorialVideoPreview } from '@/components/newsroom/editorial-video-preview';
 import {
   StaffReviewStatus,
   StaffEditorialSubmission,
@@ -19,9 +20,11 @@ import { openingSummary, reportTopics, reportWordCount } from '@/lib/newsroom/re
 import { defaultWorkflow, type WorkflowPolicy } from '@/lib/newsroom/workflows';
 import { ArticleProse } from '@/components/article-prose';
 import { NewsImage } from '@/components/news-image';
+import { isBrandPlaceholder } from '@/lib/brand';
 import { articleSharePath, whatsAppShareUrl } from '@/lib/article-sharing';
 import { articleReviews, type ReviewHistory, type ReviewSubmission } from '@/lib/newsroom/reviews';
 import { canonicalReelUrl, trendingReelsCategory } from '@/lib/instagram';
+import type { PublicationPlacement } from '@/lib/newsroom/articles';
 import styles from './article-admin.module.css';
 
 import { cities, regions } from '@/lib/regions';
@@ -55,7 +58,7 @@ export function ArticleEditor({
     stayInEditor?: boolean,
   ) => Promise<ManagedArticle | undefined>;
   onPublish?: (saved: ManagedArticle) => Promise<ManagedArticle | undefined>;
-  onEditorPublish?: (input: SaveArticle) => Promise<ManagedArticle | undefined>;
+  onEditorPublish?: (input: SaveArticle, placement?: PublicationPlacement) => Promise<ManagedArticle | undefined>;
   onDirty: (dirty: boolean) => void;
   onCancel: () => void;
   adminMode?: boolean;
@@ -79,6 +82,10 @@ export function ArticleEditor({
   const requireDateline = !adminMode && policy.requireDateline;
   const requireSources = !adminMode && policy.requireSources;
   const requireMedia = !adminMode && policy.requireMedia;
+  const requireContext = !adminMode && policy.requireEditorialContext;
+  const requireTranslation = !adminMode && policy.requireEnglishTranslation;
+  const requireTags = !adminMode && policy.requireTopicTags;
+  const requireMediaCredit = !adminMode && policy.requireMediaCredit;
   const touched = useRef(false),
     defaultsApplied = useRef(Boolean(article));
   const [draft, setDraft] = useState(() => toDraft(article));
@@ -87,6 +94,9 @@ export function ArticleEditor({
   const [version, setVersion] = useState(article?.version ?? null);
   const [articleStatus, setArticleStatus] = useState(article?.status);
   const [proposal, setProposal] = useState<SaveArticle | null>(null);
+  const [placement, setPlacement] = useState<PublicationPlacement>({
+    breaking: false, homeLead: false, sectionLead: false,
+  });
   const previewHeading = useRef<HTMLHeadingElement>(null);
   const [reviewEvidence, setReviewEvidence] = useState(false);
   const [conflict, setConflict] = useState(false);
@@ -96,6 +106,7 @@ export function ArticleEditor({
   const unsaved = dirty || reviewEvidence;
   const proposedUpdate = !adminMode && articleStatus === 'PUBLISHED';
   const reelArticle = draft.category === trendingReelsCategory;
+  const canLead = !['Videos', trendingReelsCategory, 'Rashifal'].includes(draft.category);
   const topics = reportTopics(draft.topicLines);
   const wordCount = reportWordCount(draft.body);
   const minimumWords = reelArticle ? 12 : proposedUpdate ? 25 : 120;
@@ -105,7 +116,7 @@ export function ArticleEditor({
   const approvedOnCurrentVersion =
     !editorPublication && latest?.state === 'APPROVED' && latest.articleVersion === version;
   const canReview =
-    !adminMode &&
+    !adminMode && Boolean(workflow.data && !workflow.error) &&
     (article ? Boolean(history.data && !history.error) : editorPublication) &&
     !pendingReview &&
     !approvedOnCurrentVersion;
@@ -167,22 +178,20 @@ export function ArticleEditor({
       throw new Error(
         'Enter a public Instagram Reel link such as https://www.instagram.com/reel/ABC123/.',
       );
+    if (!reelArticle && !draft.body.trim()) throw new Error('Add the report text.');
     if (forReview && requireDateline && !draft.city.trim())
-      throw new Error('Add a location or dateline before sending this report for review.');
+      throw new Error('Add a location or dateline for this report.');
+    const hasPhoto = !reelArticle && Boolean(draft.image && !draft.image.startsWith('/brand/'));
+    const hasMedia = hasPhoto || Boolean(reelUrl || draft.videoUrl.trim() || draft.youtubeId.trim());
     if (
       forReview &&
       requireMedia &&
-      !reelUrl &&
-      !draft.videoUrl &&
-      !draft.youtubeId &&
-      (!draft.image || draft.image.startsWith('/brand/'))
+      !hasMedia
     )
       throw new Error('Choose a photograph or video for this report.');
     if (
       forReview &&
-      !reelArticle &&
-      draft.image &&
-      !draft.image.startsWith('/brand/') &&
+      hasPhoto &&
       !draft.imageAlt.trim()
     )
       throw new Error('Add a description for the photograph.');
@@ -193,19 +202,14 @@ export function ArticleEditor({
     if (topics.length > 8 || topics.some((tag) => tag.length > 60))
       throw new Error('Use up to eight topic tags of 60 characters each.');
     if (forReview) {
-      if (summary.length < 30) throw new Error('Write a summary of at least 30 characters.');
-      if (wordCount < minimumWords)
-        throw new Error(`Add reporting context so this submission reaches ${minimumWords} words.`);
-      if (topics.length < 2) throw new Error('Add at least two distinct topic tags.');
+      if (requireContext && summary.length < 30)
+        throw new Error('Write a summary of at least 30 characters.');
+      if (requireContext && wordCount < minimumWords)
+        throw new Error(`Write at least ${minimumWords} words in the report.`);
+      if (requireTags && topics.length < 2) throw new Error('Add at least two distinct topic tags.');
       if (requireSources && draft.sourceNotes.trim().length < 25)
         throw new Error('Write at least 25 characters of source and verification notes.');
-      if (
-        (reelUrl ||
-          draft.youtubeId.trim() ||
-          draft.videoUrl.trim() ||
-          (draft.image && !draft.image.startsWith('/brand/'))) &&
-        draft.mediaCredit.trim().length < 2
-      ) {
+      if (requireMediaCredit && hasMedia && draft.mediaCredit.trim().length < 2) {
         throw new Error('Credit the creator or source of the report media.');
       }
     }
@@ -213,7 +217,7 @@ export function ArticleEditor({
       throw new Error('Choose a local asset or an approved HTTPS media URL.');
     const { title, summary: englishSummary, body } = draft.english;
     if (
-      Object.values(draft.english).some((field) => field.trim()) &&
+      ((forReview && requireTranslation) || Object.values(draft.english).some((field) => field.trim())) &&
       (!title.trim() || !englishSummary.trim() || !body.trim())
     ) {
       throw new Error('Complete the English headline, summary, and report together.');
@@ -304,7 +308,12 @@ export function ArticleEditor({
     if (!proposal || !onEditorPublish || busy) return;
     setError('');
     try {
-      const published = await onEditorPublish(proposal);
+      const selectedPlacement = proposedUpdate ? undefined : {
+        breaking: placement.breaking,
+        homeLead: canLead && placement.homeLead,
+        sectionLead: canLead && placement.sectionLead,
+      };
+      const published = await onEditorPublish(proposal, selectedPlacement);
       if (!published) return;
       const next = toDraft(published);
       setDraft(next);
@@ -374,7 +383,7 @@ export function ArticleEditor({
           <p className="eyebrow">{article ? 'ARTICLE WORKSPACE' : 'NEW REPORT'}</p>
           <h2>
             {proposedUpdate
-              ? 'Propose an update'
+              ? editorPublication ? 'Edit published report' : 'Propose an update'
               : article
                 ? 'Edit article'
                 : adminMode
@@ -405,10 +414,10 @@ export function ArticleEditor({
         </span>
       </div>
       {!adminMode && workflow.error && (
-        <p className="inline-error" role="alert">
-          Your workflow settings could not be loaded. The full reporting checklist applies until
-          they are available.
-        </p>
+        <div className="cms-feedback is-error" role="alert">
+          <p>Your workflow settings could not be loaded.</p>
+          <Button type="button" variant="outline" onClick={() => void workflow.refetch()}>Retry</Button>
+        </div>
       )}
       {!adminMode && article && (
         <>
@@ -444,14 +453,38 @@ export function ArticleEditor({
           <p className="eyebrow">Preview</p>
           <h2 id="editor-preview-title" ref={previewHeading} tabIndex={-1}>{proposal.title}</h2>
           <p className="article-deck">{proposal.summary}</p>
-          {proposal.image && (
-            <div className="preview-image">
-              <NewsImage src={proposal.image} alt={proposal.imageAlt} sizes="(max-width: 850px) 100vw, 850px" />
-            </div>
-          )}
+          <EditorialVideoPreview
+            title={proposal.title}
+            image={proposal.image}
+            direct={proposal.videoUrl}
+            youtube={proposal.youtubeId}
+            reel={proposal.reelUrl}
+            fallback={proposal.image && !isBrandPlaceholder(proposal.image) ? (
+              <div className="preview-image">
+                <NewsImage src={proposal.image} alt={proposal.imageAlt} sizes="(max-width: 850px) 100vw, 850px" />
+              </div>
+            ) : undefined}
+          />
           <div className="article-body">
             <ArticleProse paragraphs={proposal.body.trim().split(/\n\s*\n/u)} heading="h3" />
           </div>
+          {!proposedUpdate && (
+            <fieldset className="workflow-flags" disabled={busy}>
+              <legend>Story placement</legend>
+              {([
+                ['breaking', 'Breaking news'],
+                ...(canLead ? [['homeLead', 'Today’s main'], ['sectionLead', 'Section lead']] as const : []),
+              ] as const).map(([key, label]) => (
+                <label key={key}>
+                  <input type="checkbox" checked={placement[key]} onChange={(event) => {
+                    const checked = event.target.checked;
+                    setPlacement((current) => ({ ...current, [key]: checked }));
+                  }} />
+                  {label}
+                </label>
+              ))}
+            </fieldset>
+          )}
           {error && <p className="inline-error" role="alert">{error}</p>}
           <p className="field-help">Publishing confirms that you checked the facts, media rights and editorial standards.</p>
           <div className="editor-actions">
@@ -488,11 +521,11 @@ export function ArticleEditor({
             />
           </label>
           <label>
-            {reelArticle ? 'Editorial context' : 'Report'}
+            {reelArticle ? `Editorial context${requireContext ? '' : ' (optional)'}` : 'Report'}
             <textarea
               name="body"
               className="body-editor"
-              required
+              required={!reelArticle}
               rows={adminMode ? 9 : 12}
               maxLength={100000}
               value={draft.body}
@@ -505,10 +538,7 @@ export function ArticleEditor({
             />
             <span className="field-help">
               {wordCount.toLocaleString('en-IN')} words
-              {!adminMode &&
-                !reelArticle &&
-                !proposedUpdate &&
-                ' · Aim for about 1,200 words on in-depth reports.'}
+              {requireContext && ` · At least ${minimumWords} words required`}
               {!reelArticle && ' · For a subheading, start its own paragraph with ## and a space.'}
             </span>
           </label>
@@ -519,7 +549,7 @@ export function ArticleEditor({
             busy={busy || assisting}
             assisting={assisting}
             helpersAllowed={helpersAllowed}
-            requireMediaCredit={!adminMode}
+            requireMediaCredit={requireMediaCredit}
             set={set}
             onVideoDetails={() => void fetchVideoDetails()}
           />
@@ -635,7 +665,8 @@ export function ArticleEditor({
                 <span className="field-help">
                   {adminMode || editorPublication
                     ? 'Leave blank to use the opening paragraph.'
-                    : 'Write a standalone summary of the main facts. At least 30 characters for review.'}
+                    : 'Write a standalone summary of the main facts.'}
+                  {requireContext && ' At least 30 characters required.'}
                 </span>
                 {helpersAllowed && (
                   <Button
@@ -661,11 +692,11 @@ export function ArticleEditor({
                 />
                 <span className="field-help">
                   {topics.length}/8 added · One per line. Use specific people, places, or topics.
-                  {!adminMode && ' At least two for review.'}
+                  {requireTags && ' At least two required.'}
                 </span>
               </label>
               <label>
-                Private sources & verification
+                Private sources & verification{!requireSources && ' (optional)'}
                 <textarea
                   name="sourceNotes"
                   rows={4}
@@ -676,11 +707,11 @@ export function ArticleEditor({
                 />
                 <span className="field-help">
                   Include source references, the facts they support, and any response you sought.
-                  {requireSources && ' At least 25 characters for review.'}
+                  {requireSources && ' At least 25 characters required.'}
                 </span>
               </label>
               <details className="reporting-notes" lang="en">
-                <summary>English translation</summary>
+                <summary>English translation {requireTranslation ? '(required)' : '(optional)'}</summary>
                 <p className="field-help">
                   Add a reviewed translation for the English edition. Include a headline, summary,
                   and full report.
@@ -749,7 +780,7 @@ export function ArticleEditor({
               {assistNotice}
             </p>
           )}
-          <div className="editor-actions">
+          <div className="editor-actions" id="article-publish-actions">
             {!proposedUpdate && (
               <>
                 <Button
@@ -779,7 +810,7 @@ export function ArticleEditor({
                 disabled={busy || !canReview || conflict || (proposedUpdate && !dirty)}
               >
                 {editorPublication
-                  ? 'Preview'
+                  ? 'Preview & publish'
                   : proposedUpdate
                     ? 'Review proposed update'
                     : 'Prepare review request'}

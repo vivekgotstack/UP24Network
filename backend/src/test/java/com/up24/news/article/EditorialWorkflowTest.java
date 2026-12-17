@@ -2,6 +2,7 @@ package com.up24.news.article;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.up24.news.identity.Accounts;
+import com.up24.news.identity.WorkflowPolicies;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -77,6 +78,48 @@ class EditorialWorkflowTest {
                         .contentType("application/json")
                         .content(json.writeValueAsString(Map.of("text", "", "version", version + 1))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.text").value(""));
+    }
+
+    @Test void editorCanPreviewAndReleaseWithOptionalFieldsAndDailyPlacement() throws Exception {
+        String workflow = "/api/admin/accounts/" + editor.id() + "/workflow";
+        String slug = "editor-placement-" + UUID.randomUUID();
+        var input = new ArticleDesk.Input("Transit update", slug, "The city added an early bus.",
+                "Uttar Pradesh", "", null, null, null, null, "The new bus departs at 6 am.",
+                null, null, "", null, null, null, List.of(), null);
+        var checks = Map.of("factsVerified", true, "rightsVerified", true, "standardsVerified", true);
+        var request = json.writeValueAsString(Map.of("input", input, "checks", checks,
+                "placement", Map.of("breaking", true, "homeLead", true, "sectionLead", true)));
+
+        for (boolean requireEnglish : List.of(true, false)) {
+            var policy = new WorkflowPolicies.Input(false, false, false, false, requireEnglish,
+                    false, false, true, "Uttar Pradesh", "", requireEnglish ? 0 : 1);
+            String settings = json.writeValueAsString(policy);
+            if (requireEnglish) {
+                mvc.perform(put(workflow).with(user(editor.email())).with(verified(editor.email())).with(csrf())
+                                .contentType("application/json").content(settings))
+                        .andExpect(status().isForbidden());
+            }
+            mvc.perform(put(workflow).with(user(owner.email())).with(verified(owner.email())).with(csrf())
+                            .contentType("application/json").content(settings))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.requireEnglishTranslation").value(requireEnglish));
+            var release = mvc.perform(post("/api/admin/articles/editor-publication")
+                    .with(user(editor.email())).with(verified(editor.email())).with(csrf())
+                    .contentType("application/json").content(request));
+            if (requireEnglish) release.andExpect(status().isBadRequest());
+            else release.andExpect(status().isOk()).andExpect(jsonPath("$.article.breaking").value(true));
+        }
+        var published = desk.findPublished(slug).orElseThrow();
+        mvc.perform(get("/api/admin/articles/leads").with(user(editor.email())).with(verified(editor.email())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.articleId == '%s')].scope".formatted(published.id()))
+                        .value(org.hamcrest.Matchers.containsInAnyOrder("@home", "Uttar Pradesh")));
+        var saved = desk.find(published.id()).orElseThrow();
+        String change = json.writeValueAsString(Map.of("version", saved.version(), "published", true, "breaking", false));
+        mvc.perform(post("/api/admin/articles/" + saved.id() + "/publication")
+                        .with(user(editor.email())).with(verified(editor.email())).with(csrf())
+                        .contentType("application/json").content(change))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.article.breaking").value(false));
     }
 
     private ArticleDesk.Input input(String slug, String title, Long version) {

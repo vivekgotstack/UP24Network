@@ -33,6 +33,12 @@
     mix-blend-mode: var(--emblem-blend);
   }
 
+  .brand-emblem {
+    aspect-ratio: 1;
+    background: var(--brand-logo-image, url('/brand/the-morning-express.webp')) center / contain no-repeat;
+  }
+
+  .brand-emblem,
   .brand-wordmark img {
     display: block;
     width: 100%;
