@@ -33,14 +33,14 @@ const origin = process.env.SITE_URL ?? 'http://127.0.0.1:3000';
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getReaderLocale();
-  const title = copy(locale, 'आज की प्रमुख खबरें और यूपी न्यूज़', 'Today’s Top Stories and UP News');
+  const title = `${brand.displayName} | ${copy(locale, 'उत्तर प्रदेश की ताज़ा खबरें', 'Uttar Pradesh News')}`;
   const description = copy(
     locale,
-    'लखनऊ, कानपुर, वाराणसी, प्रयागराज और उत्तर प्रदेश के अन्य शहरों से ताज़ा खबरें, स्थानीय रिपोर्ट और वीडियो।',
-    'Get the latest Uttar Pradesh news, local reporting and video coverage from Lucknow, Kanpur, Varanasi, Prayagraj and across UP.',
+    `${brand.displayName} (पूर्व में ${brand.formerName}) पर पढ़ें लखनऊ, कानपुर, वाराणसी, प्रयागराज और पूरे उत्तर प्रदेश की ताज़ा खबरें।`,
+    `${brand.displayName}, formerly ${brand.formerName}, covers breaking news and local stories from Lucknow, Kanpur, Varanasi, Prayagraj and across Uttar Pradesh.`,
   );
   return {
-    title: { absolute: `${title} | ${brand.displayName}` },
+    title: { absolute: title },
     description,
     alternates: { canonical: '/' },
     openGraph: {
@@ -111,7 +111,7 @@ export default async function Home({
         '@id': `${home}#website`,
         url: home,
         name: brand.displayName,
-        alternateName: brand.name,
+        alternateName: [brand.searchAlias, brand.name],
         publisher: { '@id': publisher },
       },
       {
@@ -119,7 +119,7 @@ export default async function Home({
         '@id': publisher,
         url: home,
         name: brand.displayName,
-        alternateName: brand.name,
+        alternateName: [brand.searchAlias, brand.name, brand.formerName],
         logo: new URL(brand.logoPath, home).href,
         sameAs: channels.length ? channels.map(({ url }) => url) : undefined,
       },

@@ -90,7 +90,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       title: article.title,
       description: article.summary,
       url: `/news/${article.slug}`,
-      siteName: brand.name,
+      siteName: brand.displayName,
       locale: textLanguage(article.title) === 'hi' ? 'hi_IN' : 'en_IN',
       images,
       videos: video ? [video] : undefined,

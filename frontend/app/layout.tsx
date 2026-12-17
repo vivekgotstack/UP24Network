@@ -18,18 +18,18 @@ const logo = readFileSync(join(process.cwd(), 'public', brand.logoPath)).toStrin
 const brandStyle = { '--brand-logo-image': `url("data:image/webp;base64,${logo}")` } as CSSProperties;
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.SITE_URL ?? 'http://127.0.0.1:3000'),
-  title: { default: `${brand.name} | खबर हमारी यकीन आपका`, template: `%s | ${brand.name}` },
+  title: { default: `${brand.displayName} | खबर हमारी यकीन आपका`, template: `%s | ${brand.displayName}` },
   description: 'उत्तर प्रदेश, देश और दुनिया की खबरें, जमीनी रिपोर्ट और वीडियो।',
   applicationName: brand.name,
   manifest: '/manifest.webmanifest',
   appleWebApp: { capable: true, title: brand.name, statusBarStyle: 'default' },
-  publisher: brand.name,
+  publisher: brand.displayName,
   alternates: {
     types: {
       'application/rss+xml': Object.values(readerFeeds).map(({ url, title }) => ({ url, title })),
     },
   },
-  openGraph: { siteName: brand.name, locale: 'hi_IN', type: 'website' },
+  openGraph: { siteName: brand.displayName, locale: 'hi_IN', type: 'website' },
   icons: {
     icon: { url: appIcons.favicon, type: 'image/png', sizes: '48x48' },
     apple: { url: appIcons.apple, type: 'image/png', sizes: '180x180' },

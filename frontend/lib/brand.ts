@@ -20,6 +20,8 @@ export const legacyBrandImages = [
 export const brand = {
   name: 'TheMorningExpress',
   displayName: 'The Morning Express',
+  searchAlias: 'The Morning Expres',
+  formerName: 'UP24 Network',
   logoPath: '/brand/the-morning-express.webp',
   emailLogoPath: '/brand/the-morning-express-hindi.png',
   defaultTagline: 'खबर हमारी यकीन आपका',
