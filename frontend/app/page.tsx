@@ -25,7 +25,7 @@ import { copy } from '@/lib/locale';
 import { getReaderLocale } from '@/lib/reader-locale';
 import { brand } from '@/lib/brand';
 import { getPublicationChannels } from '@/lib/publication-channels';
-import { WhatsAppFollowLink } from '@/components/publication-channel-link';
+import { PublicationChannelLink } from '@/components/publication-channel-link';
 import { OfficialYouTubeFeed } from '@/components/official-youtube-feed';
 
 export const dynamic = 'force-dynamic';
@@ -102,7 +102,7 @@ export default async function Home({
   }
   const home = new URL('/', origin).href;
   const publisher = `${home}#publisher`;
-  const channels = getPublicationChannels().map(({ url }) => url);
+  const channels = getPublicationChannels();
   const schema = {
     '@context': 'https://schema.org',
     '@graph': [
@@ -121,7 +121,7 @@ export default async function Home({
         name: brand.displayName,
         alternateName: brand.name,
         logo: new URL(brand.logoPath, home).href,
-        sameAs: channels.length ? channels : undefined,
+        sameAs: channels.length ? channels.map(({ url }) => url) : undefined,
       },
     ],
   };
@@ -138,17 +138,14 @@ export default async function Home({
         )}
         <header className="edition-heading" id="stories">
           <h1>{copy(locale, 'आज की प्रमुख खबरें', 'Today’s Top Stories')}</h1>
-          <div className="edition-heading-meta">
-            <time
-              dateTime={new Intl.DateTimeFormat('sv-SE', {
-                dateStyle: 'short',
-                timeZone: 'Asia/Kolkata',
-              }).format(now)}
-            >
-              {date}
-            </time>
-            <WhatsAppFollowLink locale={locale} />
-          </div>
+          <time
+            dateTime={new Intl.DateTimeFormat('sv-SE', {
+              dateStyle: 'short',
+              timeZone: 'Asia/Kolkata',
+            }).format(now)}
+          >
+            {date}
+          </time>
         </header>
         <div className="edition-grid">
           {lead ? (
@@ -229,7 +226,7 @@ export default async function Home({
               </div>
             </section>
           )}
-          {(settings.showRashifal || showCricket) && (
+          {(settings.showRashifal || showCricket || channels.length > 0) && (
             <div className="edition-utilities">
               {settings.showRashifal && (
                 <Suspense fallback={null}>
@@ -237,6 +234,16 @@ export default async function Home({
                 </Suspense>
               )}
               {showCricket && <CricketScoreboard locale={locale} />}
+              {channels.length > 0 && (
+                <nav className="edition-widget edition-channels" aria-labelledby="official-channels">
+                  <header className="edition-widget-heading">
+                    <h2 id="official-channels">{copy(locale, 'आधिकारिक चैनल', 'Official channels')}</h2>
+                  </header>
+                  {channels.map((channel) => (
+                    <PublicationChannelLink key={channel.name} channel={channel} locale={locale} />
+                  ))}
+                </nav>
+              )}
             </div>
           )}
         </div>

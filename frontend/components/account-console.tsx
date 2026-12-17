@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { SavedStories } from '@/components/saved-stories';
+import { LoadingRows } from '@/components/page-skeleton';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { useSession } from '@/lib/session';
@@ -23,11 +24,7 @@ export function AccountConsole({ locale }: { locale: SiteLocale }) {
   }, [session.isLoading, session.data, router]);
   const [error, setError] = useState('');
   if (session.isLoading)
-    return (
-      <div className="account-loading" role="status">
-        {copy(locale, 'खाता खोल रहे हैं…', 'Opening your account…')}
-      </div>
-    );
+    return <LoadingRows label={copy(locale, 'खाता खोल रहे हैं…', 'Opening your account…')} />;
   if (session.error)
     return (
       <section className="empty-state" role="alert">
@@ -39,11 +36,7 @@ export function AccountConsole({ locale }: { locale: SiteLocale }) {
       </section>
     );
   if (!session.data)
-    return (
-      <div className="account-loading" role="status">
-        {copy(locale, 'लॉगिन खोल रहे हैं…', 'Opening sign in…')}
-      </div>
-    );
+    return <LoadingRows label={copy(locale, 'लॉगिन खोल रहे हैं…', 'Opening sign in…')} />;
   const user = session.data;
   return (
     <div className="account-dashboard">

@@ -89,8 +89,8 @@
   --danger-surface: light-dark(#f4e5e1, #43242c);
   --danger-ink: light-dark(#7a2329, #ffbec3);
   --danger-line: light-dark(#962f35, #ad6471);
-  --skeleton-shade: light-dark(#f0e5df, #271d32);
-  --skeleton-highlight: light-dark(#faf0e8, #352641);
+  --skeleton-shade: var(--line);
+  --skeleton-highlight: var(--surface);
   --serif: 'Source Serif', 'Noto Serif Devanagari', Georgia, serif;
   --sans: 'Source Sans', 'Noto Sans Devanagari', Arial, sans-serif;
   --background: var(--paper);

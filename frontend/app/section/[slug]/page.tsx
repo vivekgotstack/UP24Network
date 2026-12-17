@@ -7,6 +7,7 @@ import { SiteHeader } from '@/components/site-header';
 import { CoverageFeed } from '@/components/coverage-feed';
 import { CoverageRail } from '@/components/coverage-rail';
 import { RashifalSection } from '@/components/rashifal-section';
+import { LoadingRows } from '@/components/page-skeleton';
 import { getArticlePage } from '@/lib/articles';
 import {
   breakingNewsSection,
@@ -92,9 +93,7 @@ export default async function SectionPage({ params, searchParams }: Props) {
         {section.name === 'Rashifal' ? (
           <Suspense
             fallback={
-              <p className="loading-note">
-                {copy(locale, 'आज का संस्करण खुल रहा है…', 'Opening today’s edition…')}
-              </p>
+              <LoadingRows label={copy(locale, 'आज का संस्करण खुल रहा है…', 'Opening today’s edition…')} />
             }
           >
             <RashifalSection showEmpty />

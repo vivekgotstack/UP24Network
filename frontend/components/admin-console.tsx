@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
+import { LoadingRows, WorkspaceSkeleton } from '@/components/page-skeleton';
 import { useSession, useNewsroomResource } from '@/lib/session';
 import { cms, CmsError, type Role } from '@/lib/cms';
 import { ArticleWorkspace } from '@/components/newsroom/article-workspace';
@@ -107,12 +108,7 @@ export function AdminConsole({
       setBusy(false);
     }
   }
-  if (session.isLoading || session.data === null)
-    return (
-      <main id="main-content" className="account-loading" role="status">
-        Opening the newsroom…
-      </main>
-    );
+  if (session.isLoading || session.data === null) return <WorkspaceSkeleton />;
   if (session.error)
     return (
       <main id="main-content" className="empty-state" role="alert">
@@ -231,9 +227,7 @@ export function AdminConsole({
         </div>
       )}
       {loading ? (
-        <div className="desk-loading" role="status">
-          Loading this workspace…
-        </div>
+        <LoadingRows label="Loading this workspace…" />
       ) : (
         <>
           {section === 'overview' && (

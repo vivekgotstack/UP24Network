@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { Search, FileText, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { LoadingRows } from '@/components/page-skeleton';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ContinueStoryButton } from '@/components/newsroom/continue-story-button';
 import { BreakingTickerEditor } from '@/components/newsroom/breaking-ticker-editor';
@@ -306,9 +307,7 @@ export function ArticleWorkspace({
         </div>
       )}
       {resource.isLoading ? (
-        <div className="desk-loading" role="status">
-          Loading reports…
-        </div>
+        <LoadingRows label="Loading reports…" />
       ) : rows.length ? (
         <div className={styles.rows}>
           {rows.map((row) => (

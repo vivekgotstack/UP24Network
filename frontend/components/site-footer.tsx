@@ -2,10 +2,8 @@ import { BrandLogo } from '@/components/brand-logo';
 import { CookiePreferences } from '@/components/cookie-consent';
 import { NewsletterSection } from '@/components/newsletter-section';
 import { PwaInstall } from '@/components/pwa-install';
-import { PublicationChannelLink } from '@/components/publication-channel-link';
 import Link from 'next/link';
 import { brand } from '@/lib/brand';
-import { getPublicationChannels } from '@/lib/publication-channels';
 import { newsSections, sectionGroups, sectionHref } from '@/lib/sections';
 import { regions, regionTitle } from '@/lib/regions';
 import { getPublicationSettings, getPublicationNavigation } from '@/lib/publication-api';
@@ -24,8 +22,6 @@ export async function SiteFooter() {
     getPublicationNavigation(),
     getReaderLocale(),
   ]);
-  const officialChannelsLabel = copy(locale, 'आधिकारिक चैनल', 'Official channels');
-  const channels = getPublicationChannels();
   const tagline = publicationTagline(settings.tagline);
   const footerDescription =
     settings.footerDescription === defaultFooterDescription
@@ -37,19 +33,9 @@ export async function SiteFooter() {
       : settings.footerDescription;
   return (
     <footer className="site-footer" id="site-footer">
-      <div className="footer-main">
-        <div className="footer-masthead">
-          <Link href="/" aria-label={brand.displayName}><BrandLogo /></Link>
-          {tagline && <p lang={textLanguage(tagline)}>{tagline}</p>}
-        </div>
-        {channels.length > 0 && (
-          <nav className="social-links" aria-label={officialChannelsLabel}>
-            <h2 className="footer-social-heading">{officialChannelsLabel}</h2>
-            {channels.map((social) => (
-              <PublicationChannelLink key={social.name} channel={social} locale={locale} />
-            ))}
-          </nav>
-        )}
+      <div className="footer-masthead">
+        <Link href="/" aria-label={brand.displayName}><BrandLogo /></Link>
+        {tagline && <p lang={textLanguage(tagline)}>{tagline}</p>}
       </div>
       {footerDescription && (
         <p className="footer-description" lang={textLanguage(footerDescription)}>

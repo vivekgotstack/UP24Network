@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { ReadingProgress } from '@/components/reading-progress';
 import { CookieConsent, CookiePreferencesProvider } from '@/components/cookie-consent';
 import type { SiteLocale } from '@/lib/locale';
@@ -17,6 +17,26 @@ export function AppFrame({
   locale?: SiteLocale;
 }) {
   const pathname = usePathname();
+  const previousPath = useRef(pathname);
+  const historyTarget = useRef<string | null>(null);
+
+  useLayoutEffect(() => {
+    const onHistory = () => {
+      historyTarget.current = window.location.pathname;
+    };
+    window.addEventListener('popstate', onHistory);
+    return () => window.removeEventListener('popstate', onHistory);
+  }, []);
+
+  useLayoutEffect(() => {
+    // Leave history restoration and deep links to the browser and the router.
+    if (previousPath.current !== pathname && historyTarget.current !== pathname && !window.location.hash) {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    }
+    previousPath.current = pathname;
+    historyTarget.current = null;
+  }, [pathname]);
+
   const privateArea = /^\/(admin|newsroom)(\/|$)/.test(pathname);
   const frame = (
     <div className={privateArea ? 'workspace-frame' : 'site-shell'}>

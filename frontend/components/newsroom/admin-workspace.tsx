@@ -7,6 +7,7 @@ import { LayoutDashboard, FileText, Users, Settings2, Images, Newspaper, Sliders
 import { newsroomQuery, useSession } from '@/lib/session';
 import { photoPagePath } from '@/lib/newsroom/media';
 import { BrandLogo } from '@/components/brand-logo';
+import { WorkspaceSkeleton } from '@/components/page-skeleton';
 import { Button } from '@/components/ui/button';
 
 const adminPages = [
@@ -45,7 +46,7 @@ export function AdminNavigation({ active, staff = false }: { active: string; sta
 
 export function AdminWorkspace({ title, active, children }: { title: string; active: string; children: ReactNode }) {
   const session = useSession();
-  if (session.isLoading) return <main id="main-content" className="account-loading" role="status">Opening administration…</main>;
+  if (session.isLoading) return <WorkspaceSkeleton />;
   if (!session.data?.newsroomAccess || session.data.role !== 'ADMIN') return <main id="main-content" className="empty-state">
     <h1>Administrator verification required</h1><Link href="/admin/sign-in">Verify your sign-in</Link>
   </main>;
