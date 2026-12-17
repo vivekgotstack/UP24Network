@@ -1,3 +1,17 @@
+# Keep the repository root limited to project directories and required files.
+/*
+!/.github/
+!/android/
+!/backend/
+!/deploy/
+!/frontend/
+!/scripts/
+!/.dockerignore
+!/.gitattributes
+!/.gitignore
+!/compose.yaml
+!/LICENSE
+
 # Secrets and local configuration
 .env
 .env.*
@@ -29,7 +43,6 @@ test-results/
 Thumbs.db
 *.log
 .local/
-/$archive
 
 # Local agent instructions and working notes
 AGENTS.md
@@ -41,6 +54,7 @@ README.bots.md
 README.codex.md
 .agents/
 .codex/
+.codex-attachments/
 .worknotes/
 
 # Android tooling state and generated distribution artifacts
