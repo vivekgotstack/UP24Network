@@ -1,4 +1,4 @@
-# Keep the repository root limited to project directories and required files.
+# Keep the repository root limited to project directories and essential files.
 /*
 !/.github/
 !/android/
