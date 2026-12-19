@@ -60,6 +60,81 @@ class EditorialWorkflowTest {
     private org.springframework.test.web.servlet.request.RequestPostProcessor verified(String email) {
         return com.up24.news.support.VerifiedLogin.verified(accounts.find(email).orElseThrow(),jdbc,java.time.Instant.now());
     }
+    @Test void onlyEditorsAndAdminsCanUploadAndOnlyAdminsControlNewspaperVisibility() throws Exception {
+        String desk = "/api/admin/publication/newspaper";
+        mvc.perform(put(desk + "/new").with(user(reporter.email())).with(verified(reporter.email()))
+                        .with(csrf()).contentType("application/pdf").content("invalid"))
+                .andExpect(status().isForbidden());
+        mvc.perform(put(desk + "/new").with(user(editor.email())).with(verified(editor.email()))
+                        .with(csrf()).contentType("application/pdf").content("invalid"))
+                .andExpect(status().isBadRequest());
+        String endpoint = "/api/admin/publication/settings";
+        var result = mvc.perform(get(endpoint).with(user(owner.email())).with(verified(owner.email())))
+                .andExpect(status().isOk()).andReturn();
+        var settings = (com.fasterxml.jackson.databind.node.ObjectNode) json.readTree(result.getResponse().getContentAsByteArray());
+        settings.remove(List.of("updatedAt", "breakingTicker", "breakingHeadlines"));
+        settings.put("showNewspaper", true);
+        mvc.perform(put(endpoint).with(user(editor.email())).with(verified(editor.email())).with(csrf())
+                        .contentType("application/json").content(settings.toString()))
+                .andExpect(status().isForbidden());
+        mvc.perform(put(endpoint).with(user(owner.email())).with(verified(owner.email())).with(csrf())
+                        .contentType("application/json").content(settings.toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.showNewspaper").value(true));
+        mvc.perform(get("/media/newspaper")).andExpect(status().isNoContent());
+        mvc.perform(get(desk).with(user(editor.email())).with(verified(editor.email())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.enabled").value(true));
+    }
+
+    @Test void newspaperPublishesRenderedPagesWithoutExposingThePdfOrKeepingAnArchive() throws Exception {
+        for (String program : List.of("pdfinfo", "pdftoppm")) {
+            try {
+                var process = new ProcessBuilder(program, "-v").start();
+                org.junit.jupiter.api.Assumptions.assumeTrue(process.waitFor() == 0);
+            } catch (java.io.IOException e) {
+                org.junit.jupiter.api.Assumptions.abort("Poppler tools unavailable");
+            }
+        }
+        String desk = "/api/admin/publication/newspaper";
+        String path = "/media/newspaper";
+        jdbc.update("UPDATE publication_settings SET content=content || '{\"showNewspaper\":false}'::jsonb WHERE id=1");
+        var upload = mvc.perform(put(desk + "/new").with(user(editor.email())).with(verified(editor.email()))
+                        .with(csrf()).contentType("application/pdf").content(twoPagePdf()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.issue.pages").value(2)).andReturn();
+        String id = json.readTree(upload.getResponse().getContentAsByteArray()).at("/issue/id").asText();
+        try {
+            mvc.perform(get(path)).andExpect(status().isNoContent());
+            mvc.perform(get(path + "/" + id + "/1.jpg")).andExpect(status().isNotFound());
+            jdbc.update("UPDATE publication_settings SET content=content || '{\"showNewspaper\":true}'::jsonb WHERE id=1");
+            mvc.perform(get(path)).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id));
+            for (int page = 1; page <= 2; page++) {
+                byte[] jpeg = mvc.perform(get(path + "/" + id + "/" + page + ".jpg"))
+                        .andExpect(status().isOk()).andExpect(content().contentType("image/jpeg"))
+                        .andExpect(header().string("Cache-Control", "no-store"))
+                        .andReturn().getResponse().getContentAsByteArray();
+                var image = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(jpeg));
+                assertThat(image.getWidth() > image.getHeight()).isEqualTo(page == 2);
+            }
+        } finally {
+            mvc.perform(delete(desk + "/" + id).with(user(owner.email())).with(verified(owner.email())).with(csrf()))
+                    .andExpect(status().isOk());
+        }
+        mvc.perform(get(path + "/" + id + "/1.jpg")).andExpect(status().isNotFound());
+    }
+
+    private static String twoPagePdf() {
+        var pdf = new StringBuilder("%PDF-1.4\n");
+        var xref = new StringBuilder("xref\n0 5\n0000000000 65535 f \n");
+        int id = 0;
+        for (String object : List.of("/Type /Catalog /Pages 2 0 R",
+                "/Type /Pages /Count 2 /Kids [3 0 R 4 0 R]",
+                "/Type /Page /Parent 2 0 R /Resources <<>> /MediaBox [0 0 100 200]",
+                "/Type /Page /Parent 2 0 R /Resources <<>> /MediaBox [0 0 200 100]")) {
+            xref.append(String.format(java.util.Locale.ROOT, "%010d 00000 n \n", pdf.length()));
+            pdf.append(++id).append(" 0 obj\n<< ").append(object).append(" >>\nendobj\n");
+        }
+        return pdf.toString() + xref + "trailer\n<< /Root 1 0 R /Size 5 >>\nstartxref\n" + pdf.length() + "\n%%EOF\n";
+    }
+
     @Test void verifiedEditorsCanSetAndClearTheBreakingTicker() throws Exception {
         String endpoint = "/api/admin/publication/breaking-ticker";
         long version = jdbc.queryForObject("SELECT version FROM publication_settings WHERE id=1", Long.class);
