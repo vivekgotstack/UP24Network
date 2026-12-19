@@ -13,7 +13,7 @@ type Snapshot = {
   draft: Draft;
   notes: ReviewNotes;
 };
-export type DeviceDraft = Snapshot & { id: string; savedAt: number };
+export type DeviceDraft = Snapshot & { id: string; creationId?: string; savedAt: number };
 const prefix = (owner: string) => `up24.report.v1.${owner}.`;
 
 function read(owner: string, id: string): DeviceDraft | null {
@@ -77,6 +77,8 @@ export function useDeviceDraft(
   snapshot: Snapshot | null,
 ) {
   const stored = useRef(recovered);
+  // A recovery copy may fork across tabs. Both still refer to the same new report.
+  const [creationId] = useState(() => recovered?.creationId ?? recovered?.id ?? crypto.randomUUID());
   const pending = useRef<Snapshot | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const [status, setStatus] = useState<'pending' | 'stored' | 'failed'>(
@@ -95,7 +97,7 @@ export function useDeviceDraft(
         previous && read(owner, previous.id)?.savedAt === previous.savedAt
           ? previous.id
           : crypto.randomUUID();
-      const item = { ...pending.current, id, savedAt: Date.now() };
+      const item = { ...pending.current, id, creationId, savedAt: Date.now() };
       localStorage.setItem(prefix(owner) + id, JSON.stringify(item));
       stored.current = item;
       pending.current = null;
@@ -105,7 +107,7 @@ export function useDeviceDraft(
       setStatus('failed');
       return false;
     }
-  }, [owner]);
+  }, [owner, creationId]);
 
   const clear = useCallback(() => {
     window.clearTimeout(timer.current);
@@ -157,5 +159,5 @@ export function useDeviceDraft(
       document.removeEventListener('visibilitychange', visibility);
     };
   }, [flush]);
-  return { status, offline, flush, clear };
+  return { status, offline, flush, clear, creationId };
 }

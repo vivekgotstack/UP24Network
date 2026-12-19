@@ -228,6 +228,7 @@ export function ArticleEditor({
     const { topicLines: _topicLines, ...fields } = draft;
     return {
       ...fields,
+      ...(version === null ? { creationId: device.creationId } : {}),
       version,
       english: { ...draft.english, summary: englishSummary },
       slug: articleSlug,
@@ -323,7 +324,7 @@ export function ArticleEditor({
     }
   }
   function openReturned(input: SaveArticle) {
-    const { version: _version, tags, mediaCredit, ...returnedDraft } = input;
+    const { version: _version, creationId: _creationId, tags, mediaCredit, ...returnedDraft } = input;
     setDraft((current) => ({
       ...returnedDraft,
       topicLines: tags ? tags.join('\n') : current.topicLines,

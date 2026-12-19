@@ -107,7 +107,7 @@ class EditorialWorkflowTest {
         String slug = "editor-placement-" + UUID.randomUUID();
         var input = new ArticleDesk.Input("Transit update", slug, "The city added an early bus.",
                 "Uttar Pradesh", "", null, null, null, null, "The new bus departs at 6 am.",
-                null, null, "", null, null, null, List.of(), null);
+                null, null, "", null, null, null, List.of(), null, UUID.randomUUID());
         var checks = Map.of("factsVerified", true, "rightsVerified", true, "standardsVerified", true);
         var request = json.writeValueAsString(Map.of("input", input, "checks", checks,
                 "placement", Map.of("breaking", true, "homeLead", true, "sectionLead", true)));
@@ -132,6 +132,14 @@ class EditorialWorkflowTest {
             else release.andExpect(status().isOk()).andExpect(jsonPath("$.article.breaking").value(true));
         }
         var published = desk.findPublished(slug).orElseThrow();
+        // Simulate a lost publish response followed by a recovered draft with a changed address.
+        mvc.perform(post("/api/admin/articles")
+                        .with(user(editor.email())).with(verified(editor.email())).with(csrf())
+                        .contentType("application/json")
+                        .content(json.writeValueAsString(input).replace(slug, slug + "-retry")))
+                .andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM article_record WHERE slug IN (?, ?)",
+                Integer.class, slug, slug + "-retry")).isEqualTo(1);
         mvc.perform(get("/api/admin/articles/leads").with(user(editor.email())).with(verified(editor.email())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.articleId == '%s')].scope".formatted(published.id()))

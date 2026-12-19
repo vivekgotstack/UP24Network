@@ -22,7 +22,13 @@ public interface ArticleDesk {
                  @Size(max=2048) String reelUrl,
                  @Valid EnglishInput english,
                  @Size(max=8) List<@NotBlank @Size(max=60) String> tags,
-                 @Size(max=240) String mediaCredit) {
+                 @Size(max=240) String mediaCredit, UUID creationId) {
+        public Input(String title,String slug,String summary,String category,String city,String image,String imageAlt,
+                     String videoUrl,String youtubeId,String body,Long version,String sourceNotes,String region,
+                     String byline,String reelUrl,EnglishInput english,List<String> tags,String mediaCredit) {
+            this(title,slug,summary,category,city,image,imageAlt,videoUrl,youtubeId,body,version,sourceNotes,
+                    region,byline,reelUrl,english,tags,mediaCredit,null);
+        }
         public Input(String title,String slug,String summary,String category,String city,String image,String imageAlt,
                      String videoUrl,String youtubeId,String body,Long version,String sourceNotes,String region,
                      String byline,String reelUrl,EnglishInput english) {

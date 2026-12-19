@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import static com.up24.news.article.internal.ArticleFieldPolicy.media;
 import java.sql.*;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.*;
 
@@ -122,7 +123,13 @@ class ArticleStore implements ArticleDesk {
     @Transactional @Override public Managed save(UUID id,Input input,UUID actor,String author) {
         if (id!=null && input.version()==null)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"The saved article version is required");
-        UUID articleId=id==null?UUID.randomUUID():id;
+        // A lost create response can be retried as either a save or a release,
+        // even after the author changes the slug. Use the same primary key for both.
+        UUID articleId = id;
+        if (id == null) {
+            articleId = input.creationId() == null || actor == null ? UUID.randomUUID()
+                    : UUID.nameUUIDFromBytes(("newsroom:" + actor + ":" + input.creationId()).getBytes(StandardCharsets.UTF_8));
+        }
         String slug=ArticleFieldPolicy.slug(input.slug());
         var body = ArticleFieldPolicy.paragraphs(input.body());
         if (body.isEmpty() && !TRENDING_REELS.equals(input.category()))
@@ -136,16 +143,20 @@ class ArticleStore implements ArticleDesk {
         var tags = new SqlArrayValue("text", ArticleFieldPolicy.tags(input.tags()).toArray());
         String mediaCredit = ArticleFieldPolicy.mediaCredit(input.mediaCredit());
         try {
-            if(id==null) jdbc.update("""
+            if(id==null) {
+                int created = jdbc.update("""
                     INSERT INTO article_record(id,slug,title,summary,category,city,author,author_id,image,image_alt,
                         video_url,youtube_id,reel_url,paragraphs,english_content,manual_override,source_notes,region,
                         tags,media_credit,edited_by)
                     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?::jsonb,?::jsonb,TRUE,?,?,?,NULLIF(?,''),?)
+                    ON CONFLICT (id) DO NOTHING
                     """, articleId,slug,input.title().trim(),input.summary().trim(),input.category(),value(input.city()),
                     value(input.byline()).isEmpty()?author:input.byline().strip(),actor,image,imageAlt,video,
                     value(input.youtubeId()).isEmpty()?null:input.youtubeId(),reel,paragraphs,english,
                     value(input.sourceNotes()),value(input.region()),tags,mediaCredit,actor);
-            else if(jdbc.update("""
+                if (created == 0) throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "This report was already created. Open it from the article desk to continue editing.");
+            } else if(jdbc.update("""
                     UPDATE article_record SET slug=?,title=?,summary=?,category=?,city=?,image=?,image_alt=?,
                         video_url=?,youtube_id=?,reel_url=?,paragraphs=?::jsonb,
                         english_content=CASE WHEN ? THEN ?::jsonb ELSE english_content END,

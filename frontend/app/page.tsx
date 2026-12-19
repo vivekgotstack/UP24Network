@@ -38,6 +38,22 @@ function tickerHeadline(article: Article, locale: SiteLocale) {
   };
 }
 
+// The feed is already ordered by editorial priority. Reserve the first card,
+// including when a separately posted copy has another address.
+function homepageCards(locale: SiteLocale) {
+  const seen = new Set<string>();
+  const normalize = (text: string) => text.normalize('NFC').trim().replace(/\s+/gu, ' ').toLowerCase();
+  return (article: Article) => {
+    const { title, summary } = localizeArticle(article, locale);
+    const keys = [`slug:${article.slug}`];
+    if (article.id) keys.push(`id:${article.id}`);
+    if (title.trim() && summary.trim()) keys.push(`copy:${normalize(title)}\n${normalize(summary)}`);
+    if (keys.some((key) => seen.has(key))) return false;
+    for (const key of keys) seen.add(key);
+    return true;
+  };
+}
+
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getReaderLocale();
   const title = `${brand.displayName} | ${copy(locale, 'उत्तर प्रदेश की ताज़ा खबरें', 'Uttar Pradesh News')}`;
@@ -79,7 +95,7 @@ export default async function Home({
     const custom = settings.breakingHeadlines ?? (legacy ? [legacy] : []);
     if (custom.length) return custom.map((text) => ({ text }));
     const breaking = await getArticlePage({ breakingOnly: true, size: 3 }).catch(() => null);
-    return breaking?.items.map((article) => tickerHeadline(article, locale)) ?? [];
+    return breaking?.items.filter(homepageCards(locale)).map((article) => tickerHeadline(article, locale)) ?? [];
   });
   const [written, settings, locale, requestHeaders, headlines] = await Promise.all([
     getArticlePage({ writtenOnly: true, leadSection: homeLeadScope, size: 48 }),
@@ -88,14 +104,16 @@ export default async function Home({
     headers(),
     tickerRequest,
   ]);
-  const [lead, ...remaining] = written.items;
+  const takeCard = homepageCards(locale);
+  const cards = written.items.filter(takeCard);
+  const [lead, ...remaining] = cards;
   const tickerItems = headlines.length ? headlines : lead ? [tickerHeadline(lead, locale)] : [];
   const briefCount = Math.min(3, Math.floor(remaining.length / 2));
   const recent = remaining.slice(0, briefCount);
   const published = remaining.slice(briefCount, briefCount + 6);
   const deskReports = remaining.slice(briefCount + published.length);
   const placed = new Map(
-    written.items
+    cards
       .slice(0, 1 + briefCount + published.length)
       .map((article) => [article.slug, article]),
   );
@@ -124,11 +142,11 @@ export default async function Home({
       desks.map(async ({ categories, reports }) => {
         if (reports.length === 3) return;
         const shown = written.items.filter(({ category }) => categories.includes(category)).length;
-        const page = await getArticlePage({ categories, writtenOnly: true, size: shown + 1 }).catch(
-          () => null,
-        );
+        const page = await getArticlePage({
+          categories, writtenOnly: true, size: Math.min(48, shown + 3),
+        }).catch(() => null);
         const next = page?.items.find(
-          ({ slug, category }) => !placed.has(slug) && categories.includes(category),
+          (article) => categories.includes(article.category) && takeCard(article),
         );
         if (next) {
           reports.push(next);

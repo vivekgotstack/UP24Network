@@ -45,6 +45,7 @@ export type Draft = {
   topicLines: string;
 };
 export type SaveArticle = Omit<Draft, 'reelUrl' | 'english' | 'mediaCredit' | 'topicLines'> & {
+  creationId?: string;
   version: number | null;
   reelUrl?: string | null;
   english?: EnglishArticleDraft | null;
