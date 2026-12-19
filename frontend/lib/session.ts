@@ -2,7 +2,7 @@
 
 import { useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { cms, CmsError, type Account } from '@/lib/cms';
+import { cms, currentSession, type CmsError, type Account } from '@/lib/cms';
 
 const sessionKey = ['identity', 'session'] as const;
 function notifyOtherTabs() {
@@ -11,19 +11,11 @@ function notifyOtherTabs() {
   channel.postMessage({ type: 'identity-changed', version: 1 });
   channel.close();
 }
-async function session(signal?: AbortSignal) {
-  try {
-    return await cms<Account>('auth/me', 'GET', undefined, { signal });
-  } catch (error) {
-    if (error instanceof CmsError && error.status === 401) return null;
-    throw error;
-  }
-}
 export function useSession() {
   const client = useQueryClient();
   const result = useQuery<Account | null, CmsError>({
     queryKey: sessionKey,
-    queryFn: ({ signal }) => session(signal),
+    queryFn: ({ signal }) => currentSession(signal),
     staleTime: 15_000,
   });
   const setAccount = useCallback(

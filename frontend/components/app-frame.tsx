@@ -29,8 +29,10 @@ export function AppFrame({
   }, []);
 
   useLayoutEffect(() => {
-    // Leave history restoration and deep links to the browser and the router.
-    if (previousPath.current !== pathname && historyTarget.current !== pathname && !window.location.hash) {
+    // A new draft gets its permanent address in place while the author is typing.
+    const assignedId = /^\/(admin|newsroom)\/articles\/[a-f0-9-]{36}$/i.test(pathname) &&
+      previousPath.current === pathname.replace(/[^/]+$/, 'new');
+    if (!assignedId && previousPath.current !== pathname && historyTarget.current !== pathname && !window.location.hash) {
       window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     }
     previousPath.current = pathname;

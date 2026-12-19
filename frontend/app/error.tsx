@@ -2,15 +2,14 @@
 import Link from 'next/link';
 import { BrandLogo } from '@/components/brand-logo';
 import { Button } from '@/components/ui/button';
-import styles from './error.module.css';
 
 function ErrorCopy({ hindi, english }: { hindi: string; english: string }) {
   return (
     <>
-      <span lang="hi" className={styles.hindi}>
+      <span lang="hi" className="error-copy">
         {hindi}
       </span>
-      <span lang="en" className={styles.english}>
+      <span lang="en" className="error-copy">
         {english}
       </span>
     </>

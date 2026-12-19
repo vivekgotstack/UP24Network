@@ -22,7 +22,10 @@ export class CmsError extends Error {
 }
 
 export async function csrfHeaders(signal?: AbortSignal) {
-  const response = await fetch('/api/cms/auth/csrf', { cache: 'no-store', signal });
+  const response = await fetch('/api/cms/auth/csrf', {
+    cache: 'no-store',
+    signal: signal ?? AbortSignal.timeout(30_000),
+  });
   if (!response.ok)
     throw new CmsError(response.status, 'The newsroom service is unavailable. Please try again.');
   const csrf: { headerName: string; token: string } = await response.json();
@@ -44,26 +47,52 @@ async function withAuthCookieLock<T>(action: () => Promise<T>): Promise<T> {
   return await pending;
 }
 
-/** One renewal per origin, across components and (where supported) browser tabs. */
+/** Check inside the lock so a second tab sees cookies rotated by the first. */
+export function currentSession(signal?: AbortSignal): Promise<Account | null> {
+  return withAuthCookieLock(async () => {
+    const check = () => {
+      const timeout = AbortSignal.timeout(30_000);
+      return fetch('/api/cms/auth/session', {
+        cache: 'no-store',
+        signal:
+          signal && AbortSignal.any ? AbortSignal.any([signal, timeout]) : (signal ?? timeout),
+      });
+    };
+    try {
+      let current = await check();
+      if (current.status === 204 && current.headers.get('x-up24-renew') === '1') {
+        // Once started, token rotation must outlive the component requesting it.
+        const response = await fetch('/api/cms/auth/refresh', {
+          method: 'POST',
+          headers: await csrfHeaders(),
+          cache: 'no-store',
+          signal: AbortSignal.timeout(60_000),
+        });
+        if (response.status === 401) return null;
+        if (!response.ok)
+          throw new CmsError(response.status, 'Your account could not be refreshed.');
+        current = await check();
+      }
+      if (current.status === 204) return null;
+      if (!current.ok) throw new CmsError(current.status, 'Your account could not be checked.');
+      return (await current.json()) as Account;
+    } catch (error) {
+      if (signal?.aborted || error instanceof CmsError) throw error;
+      throw new CmsError(
+        503,
+        'Your account could not be checked. Check your connection and retry.',
+      );
+    }
+  });
+}
+
 export function renewLogin(): Promise<boolean> {
   if (renewal) return renewal;
-  const renew = async () => {
-    const current = await fetch('/api/cms/auth/me', { cache: 'no-store' });
-    if (current.ok) return true;
-    if (current.status !== 401)
-      throw new CmsError(current.status, 'Your account could not be refreshed.');
-    const response = await fetch('/api/cms/auth/refresh', {
-      method: 'POST',
-      headers: await csrfHeaders(),
-      cache: 'no-store',
+  renewal = currentSession()
+    .then(Boolean)
+    .finally(() => {
+      renewal = undefined;
     });
-    if (response.status === 401) return false;
-    if (!response.ok) throw new CmsError(response.status, 'Your account could not be refreshed.');
-    return true;
-  };
-  renewal = withAuthCookieLock(renew).finally(() => {
-    renewal = undefined;
-  });
   return renewal;
 }
 
@@ -89,7 +118,7 @@ export async function cms<T>(
       method,
       headers,
       cache: 'no-store',
-      signal: options?.signal,
+      signal: options?.signal ?? AbortSignal.timeout(75_000),
       body: body ? (form ? (body as URLSearchParams) : JSON.stringify(body)) : undefined,
     });
   };
@@ -99,7 +128,14 @@ export async function cms<T>(
     response = await sendRequest();
     if (
       response.status === 401 &&
-      !['auth/login', 'auth/register', 'auth/refresh', 'auth/logout', 'auth/password/request', 'auth/password/reset'].includes(path) &&
+      ![
+        'auth/login',
+        'auth/register',
+        'auth/refresh',
+        'auth/logout',
+        'auth/password/request',
+        'auth/password/reset',
+      ].includes(path) &&
       (await renewLogin())
     )
       response = await sendRequest();
@@ -123,5 +159,14 @@ export async function cms<T>(
     } catch {}
     throw new CmsError(response.status, detail, problemType);
   }
-  return response.status === 204 ? (undefined as T) : response.json();
+  if (response.status === 204) return undefined as T;
+  try {
+    return (await response.json()) as T;
+  } catch (error) {
+    if (options?.signal?.aborted) throw error;
+    throw new CmsError(
+      503,
+      'The server response was incomplete. Check the newsroom before retrying.',
+    );
+  }
 }

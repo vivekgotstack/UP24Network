@@ -36,7 +36,7 @@ export function AdminNavigation({ active, staff = false }: { active: string; sta
   const pages = staff ? adminPages.slice(0,2).map(item => ({ ...item, href: item.href.replace('/admin','/newsroom') })) : adminPages;
   return <nav className="cms-tabs cms-nav cms-control-nav" aria-label="Newsroom pages">
     {pages.map(item => <Link key={item.key} href={item.href} aria-current={active === item.key ? 'page' : undefined}
-      prefetch={item.key === 'media' ? true : undefined}
+      prefetch={false}
       onPointerEnter={item.key === 'media' && active !== 'media' ? prefetchMedia : undefined}
       onFocus={item.key === 'media' && active !== 'media' ? prefetchMedia : undefined}>
       <item.icon size={17} aria-hidden="true" />{item.label}

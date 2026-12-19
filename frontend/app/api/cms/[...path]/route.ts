@@ -16,7 +16,7 @@ const ARTICLE_RESOURCE = new RegExp(`^admin/articles/${UUID}$`, 'i');
 const ARTICLE_REVIEW = new RegExp(`^admin/articles/${UUID}/review$`, 'i');
 const EDITOR_PUBLICATION = new RegExp(`^admin/articles/(?:${UUID}/)?editor-publication$`, 'i');
 const endpoints: [RegExp, string[]][] = [
-  [/^auth\/(csrf|me|workflow)$/, ['GET']],
+  [/^auth\/(csrf|me|session|workflow)$/, ['GET']],
   [/^auth\/(login|register|logout|logout-all|refresh)$/, ['POST']],
   [/^auth\/newsroom\/(code|verify)$/, ['POST']],
   [/^auth\/password\/(request|reset)$/, ['POST']],
@@ -162,8 +162,18 @@ async function proxy(request: NextRequest, context: Context) {
         }
       }
     }
+    // An optional identity check is allowed to return no account. Keep /me and
+    // every protected operation strict, including their real 401 responses.
+    const session = path === 'auth/session';
+    const noSession = () => {
+      const result = new NextResponse(null, { status: 204 });
+      result.headers.set('cache-control', 'private, no-store');
+      if (request.cookies.has('UP24_REFRESH')) result.headers.set('x-up24-renew', '1');
+      return result;
+    };
+    if (session && !request.cookies.has('UP24_ACCESS')) return noSession();
     const headers = backendRequestHeaders(request);
-    const upstreamPath = articleView ? `articles/${encodeURIComponent(articleView[1])}/view` : path;
+    const upstreamPath = session ? 'auth/me' : articleView ? `articles/${encodeURIComponent(articleView[1])}/view` : path;
     const response = await fetch(
       `${process.env.NEWS_API_URL ?? 'http://127.0.0.1:8080'}/api/${upstreamPath}${request.nextUrl.search}`,
       {
@@ -175,6 +185,10 @@ async function proxy(request: NextRequest, context: Context) {
         signal: AbortSignal.timeout(60000),
       },
     );
+    if (session && response.status === 401) {
+      await response.body?.cancel();
+      return noSession();
+    }
     if (path === 'admin/article-reviews/batches' && response.status === 404) {
       await response.body?.cancel();
       return problem(

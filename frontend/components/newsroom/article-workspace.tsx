@@ -9,6 +9,7 @@ import { LoadingRows } from '@/components/page-skeleton';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ContinueStoryButton } from '@/components/newsroom/continue-story-button';
 import { BreakingTickerEditor } from '@/components/newsroom/breaking-ticker-editor';
+import { DeviceDrafts } from '@/components/newsroom/device-drafts';
 import { textLanguage } from '@/lib/language';
 import { homeLeadScope, sections } from '@/lib/sections';
 import { useNewsroomResource } from '@/lib/session';
@@ -163,6 +164,7 @@ export function ArticleWorkspace({
           )}
         </div>
       </div>
+      {!trashMode && <DeviceDrafts key={user.id} owner={user.id} basePath={basePath} />}
       {!trashMode && canManagePlacement && <BreakingTickerEditor user={user} />}
       {trashMode && (
         <p className="cms-muted">

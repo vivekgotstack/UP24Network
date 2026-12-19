@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { textLanguage } from '@/lib/language';
 import type { Review, ReviewSubmission } from '@/lib/newsroom/reviews';
+import type { ReviewNotes } from '@/lib/newsroom/device-drafts';
 import type { SaveArticle } from '@/lib/newsroom/types';
 import styles from './staff-article-review.module.css';
 
@@ -164,17 +165,18 @@ export function StaffEditorialSubmission({
   onBack,
   onCommit,
   onConflict,
-  onEvidenceChange,
+  notes,
+  onNotesChange,
 }: {
   input: SaveArticle | null;
   published: boolean;
   onBack: () => void;
   onCommit: (request: ReviewSubmission) => Promise<void>;
   onConflict: (reason: unknown) => void;
-  onEvidenceChange: (dirty: boolean) => void;
+  notes: ReviewNotes;
+  onNotesChange: (notes: ReviewNotes) => void;
 }) {
-  const [changeSummary, setChangeSummary] = useState('');
-  const [verificationNotes, setVerificationNotes] = useState('');
+  const { changeSummary, verificationNotes } = notes;
   const [confirmed, setConfirmed] = useState({
     factsVerified: false,
     rightsVerified: false,
@@ -213,10 +215,7 @@ export function StaffEditorialSubmission({
         verificationNotes: evidence,
         checks: confirmed,
       });
-      setChangeSummary('');
-      setVerificationNotes('');
       setConfirmed({ factsVerified: false, rightsVerified: false, standardsVerified: false });
-      onEvidenceChange(false);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'The report could not be submitted.');
       onConflict(reason);
@@ -259,10 +258,7 @@ export function StaffEditorialSubmission({
             maxLength={2000}
             rows={3}
             value={changeSummary}
-            onChange={(event) => {
-              setChangeSummary(event.target.value);
-              onEvidenceChange(true);
-            }}
+            onChange={(event) => onNotesChange({ ...notes, changeSummary: event.target.value })}
           />
           <span className="field-help">
             {published
@@ -280,10 +276,7 @@ export function StaffEditorialSubmission({
             maxLength={4000}
             rows={5}
             value={verificationNotes}
-            onChange={(event) => {
-              setVerificationNotes(event.target.value);
-              onEvidenceChange(true);
-            }}
+            onChange={(event) => onNotesChange({ ...notes, verificationNotes: event.target.value })}
           />
           <span className="field-help">
             Record the checks completed, source links or references, and media permissions or
@@ -299,10 +292,7 @@ export function StaffEditorialSubmission({
               type="checkbox"
               checked={confirmed[key]}
               required
-              onChange={(event) => {
-                setConfirmed({ ...confirmed, [key]: event.target.checked });
-                onEvidenceChange(true);
-              }}
+                onChange={(event) => setConfirmed({ ...confirmed, [key]: event.target.checked })}
             />
             <span>
               <strong>{checks[key].label}</strong>

@@ -1,8 +1,10 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ArticleConflict } from '@/components/newsroom/article-conflict';
+import { DeviceDrafts } from '@/components/newsroom/device-drafts';
+import { emptyNotes, recoverDraft, useDeviceDraft } from '@/lib/newsroom/device-drafts';
 import {
   EditorialCityPicker,
   EditorialSectionPicker,
@@ -14,8 +16,8 @@ import {
   StaffReviewStatus,
   StaffEditorialSubmission,
 } from '@/components/newsroom/staff-article-review';
-import { cms, CmsError } from '@/lib/cms';
-import { useSession, useNewsroomResource } from '@/lib/session';
+import { cms, CmsError, type Account } from '@/lib/cms';
+import { useNewsroomResource } from '@/lib/session';
 import { openingSummary, reportTopics, reportWordCount } from '@/lib/newsroom/report-format';
 import { defaultWorkflow, type WorkflowPolicy } from '@/lib/newsroom/workflows';
 import { ArticleProse } from '@/components/article-prose';
@@ -46,7 +48,8 @@ export function ArticleEditor({
   onSave,
   onDirty,
   onCancel,
-  adminMode = false,
+  user,
+  recoveryId,
   onPublish,
   onEditorPublish,
 }: {
@@ -54,20 +57,20 @@ export function ArticleEditor({
   busy: boolean;
   onSave: (
     draft: SaveArticle,
-    preview?: boolean,
-    stayInEditor?: boolean,
+    intent: 'save' | 'preview' | 'publish' | 'autosave',
   ) => Promise<ManagedArticle | undefined>;
   onPublish?: (saved: ManagedArticle) => Promise<ManagedArticle | undefined>;
   onEditorPublish?: (input: SaveArticle, placement?: PublicationPlacement) => Promise<ManagedArticle | undefined>;
   onDirty: (dirty: boolean) => void;
   onCancel: () => void;
-  adminMode?: boolean;
+  user: Account;
+  recoveryId: string | null;
 }) {
-  const session = useSession();
+  const adminMode = user.role === 'ADMIN';
   const editorPublication = Boolean(onEditorPublish);
-  const workflow = useNewsroomResource<WorkflowPolicy>(session.data, 'auth/workflow', !adminMode);
+  const workflow = useNewsroomResource<WorkflowPolicy>(user, 'auth/workflow', !adminMode);
   const history = useNewsroomResource<ReviewHistory>(
-    session.data,
+    user,
     articleReviews.staffPath(article?.id ?? ''),
     !adminMode && Boolean(article),
     { refetchInterval: 20_000 },
@@ -86,44 +89,47 @@ export function ArticleEditor({
   const requireTranslation = !adminMode && policy.requireEnglishTranslation;
   const requireTags = !adminMode && policy.requireTopicTags;
   const requireMediaCredit = !adminMode && policy.requireMediaCredit;
-  const touched = useRef(false),
-    defaultsApplied = useRef(Boolean(article));
-  const [draft, setDraft] = useState(() => toDraft(article));
+  const [recovered] = useState(() => recoverDraft(user.id, article?.id ?? null, recoveryId));
+  const defaultsApplied = useRef(Boolean(article || recovered));
+  const [draft, setDraft] = useState(() => recovered?.draft ?? toDraft(article));
   const [saved, setSaved] = useState(() => JSON.stringify(toDraft(article)));
   const [error, setError] = useState('');
-  const [version, setVersion] = useState(article?.version ?? null);
+  const [version, setVersion] = useState(recovered?.version ?? article?.version ?? null);
   const [articleStatus, setArticleStatus] = useState(article?.status);
   const [proposal, setProposal] = useState<SaveArticle | null>(null);
   const [placement, setPlacement] = useState<PublicationPlacement>({
     breaking: false, homeLead: false, sectionLead: false,
   });
   const previewHeading = useRef<HTMLHeadingElement>(null);
-  const [reviewEvidence, setReviewEvidence] = useState(false);
-  const [conflict, setConflict] = useState(false);
+  const [notes, setNotes] = useState(recovered?.notes ?? emptyNotes);
+  const [conflict, setConflict] = useState(Boolean(recovered && article && recovered.version !== article.version));
+  const [syncing, setSyncing] = useState(false);
+  const [syncError, setSyncError] = useState('');
   const [confirmClose, setConfirmClose] = useState(false);
-  const allowLeave = useRef(false);
-  const dirty = JSON.stringify(draft) !== saved;
-  const unsaved = dirty || reviewEvidence;
+  const serialized = JSON.stringify(draft);
+  const dirty = serialized !== saved;
+  const unsaved = dirty || Boolean(notes.changeSummary || notes.verificationNotes);
+  const device = useDeviceDraft(user.id, recovered, unsaved
+    ? { articleId: article?.id ?? null, version, draft, notes } : null);
   const proposedUpdate = !adminMode && articleStatus === 'PUBLISHED';
   const reelArticle = draft.category === trendingReelsCategory;
   const canLead = !['Videos', trendingReelsCategory, 'Rashifal'].includes(draft.category);
   const topics = reportTopics(draft.topicLines);
   const wordCount = reportWordCount(draft.body);
   const minimumWords = reelArticle ? 12 : proposedUpdate ? 25 : 120;
-  const articleSlug =
-    draft.slug.trim() || ((adminMode || editorPublication) && version === null ? slugify(draft.title) : '');
-  const autoSummary = adminMode || editorPublication ? openingSummary(draft.body) : '';
+  const canDeriveFields = adminMode || editorPublication || helpersAllowed;
+  const articleSlug = draft.slug.trim() || (canDeriveFields && !proposedUpdate ? slugify(draft.title) : '');
   const approvedOnCurrentVersion =
     !editorPublication && latest?.state === 'APPROVED' && latest.articleVersion === version;
   const canReview =
-    !adminMode && Boolean(workflow.data && !workflow.error) &&
-    (article ? Boolean(history.data && !history.error) : editorPublication) &&
+    !adminMode && Boolean(workflow.data) &&
+    (article ? Boolean(history.data) : editorPublication) &&
     !pendingReview &&
     !approvedOnCurrentVersion;
   useEffect(() => {
     if (defaultsApplied.current || !workflow.data) return;
     defaultsApplied.current = true;
-    if (touched.current || article) return;
+    if (article) return;
     const next = {
       ...toDraft(),
       category: workflow.data.defaultCategory,
@@ -133,7 +139,12 @@ export function ArticleEditor({
       item.aliases.some((alias) => alias.toLowerCase() === next.city.trim().toLowerCase()),
     );
     next.region = known?.region ?? '';
-    setDraft(next);
+    setDraft((current) => ({
+      ...current,
+      category: current.category || next.category,
+      city: current.city || next.city,
+      region: current.region || (current.city ? '' : next.region),
+    }));
     setSaved(JSON.stringify(next));
   }, [workflow.data, article]);
   useEffect(() => {
@@ -145,33 +156,32 @@ export function ArticleEditor({
   useEffect(() => {
     if (!unsaved) return;
     const warn = (event: BeforeUnloadEvent) => {
-      if (!allowLeave.current) event.preventDefault();
+      device.flush();
+      event.preventDefault();
     };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [unsaved]);
+  }, [unsaved, device.flush]);
   const set = (key: Exclude<keyof Draft, 'english'>, value: string) => {
-    touched.current = true;
     setDraft((current) => ({ ...current, [key]: value }));
   };
   const setEnglish = (key: keyof Draft['english'], value: string) => {
-    touched.current = true;
     setDraft((current) => ({ ...current, english: { ...current.english, [key]: value } }));
   };
   function headline(value: string) {
-    touched.current = true;
     setDraft((current) => ({
       ...current,
       title: value,
       slug:
         helpersAllowed &&
-        version === null &&
+        articleStatus !== 'PUBLISHED' &&
         (current.slug === slugify(current.title) || !current.slug)
           ? slugify(value)
           : current.slug,
     }));
   }
   function validated(forReview: boolean): SaveArticle {
+    if (!draft.title.trim()) throw new Error('Add a headline.');
     if (!sections.includes(draft.category)) throw new Error('Choose a news section for this report.');
     const reelUrl = reelArticle ? canonicalReelUrl(draft.reelUrl) : null;
     if (reelArticle && !reelUrl)
@@ -183,21 +193,13 @@ export function ArticleEditor({
       throw new Error('Add a location or dateline for this report.');
     const hasPhoto = !reelArticle && Boolean(draft.image && !draft.image.startsWith('/brand/'));
     const hasMedia = hasPhoto || Boolean(reelUrl || draft.videoUrl.trim() || draft.youtubeId.trim());
-    if (
-      forReview &&
-      requireMedia &&
-      !hasMedia
-    )
+    if (forReview && requireMedia && !hasMedia)
       throw new Error('Choose a photograph or video for this report.');
-    if (
-      forReview &&
-      hasPhoto &&
-      !draft.imageAlt.trim()
-    )
+    if (forReview && hasPhoto && !draft.imageAlt.trim())
       throw new Error('Add a description for the photograph.');
     if (!articleSlug || !/^[\p{L}\p{N}\p{M}_-]+$/u.test(articleSlug))
       throw new Error('Use letters, numbers and hyphens for the article slug.');
-    const summary = draft.summary.trim() || autoSummary;
+    const summary = draft.summary.trim() || (canDeriveFields ? openingSummary(draft.body) : '');
     if (!summary) throw new Error('Add an article summary.');
     if (topics.length > 8 || topics.some((tag) => tag.length > 60))
       throw new Error('Use up to eight topic tags of 60 characters each.');
@@ -215,7 +217,8 @@ export function ArticleEditor({
     }
     if (!reelArticle && (!allowedMedia(draft.image) || !allowedMedia(draft.videoUrl, false)))
       throw new Error('Choose a local asset or an approved HTTPS media URL.');
-    const { title, summary: englishSummary, body } = draft.english;
+    const { title, body } = draft.english;
+    const englishSummary = draft.english.summary.trim() || (canDeriveFields ? openingSummary(body) : '');
     if (
       ((forReview && requireTranslation) || Object.values(draft.english).some((field) => field.trim())) &&
       (!title.trim() || !englishSummary.trim() || !body.trim())
@@ -226,6 +229,7 @@ export function ArticleEditor({
     return {
       ...fields,
       version,
+      english: { ...draft.english, summary: englishSummary },
       slug: articleSlug,
       summary,
       tags: topics,
@@ -238,40 +242,81 @@ export function ArticleEditor({
       videoUrl: reelArticle ? '' : draft.videoUrl,
     };
   }
+  const canSync = dirty && !busy && !syncing && !device.offline && !assisting &&
+    !proposal && !conflict && !pendingReview && !approvedOnCurrentVersion && !confirmClose &&
+    (!article || (articleStatus === 'DRAFT' && article.status === 'DRAFT')) &&
+    (adminMode || Boolean(workflow.data && (!article || history.data))) &&
+    draft !== recovered?.draft && !syncError;
+  const syncDraft = useEffectEvent(async () => {
+    if (!canSync) return;
+    let input: SaveArticle;
+    try {
+      input = validated(false);
+    } catch {
+      // An incomplete form is still a valid device copy.
+      return;
+    }
+    device.flush();
+    setSyncing(true);
+    try {
+      const result = await onSave(input, 'autosave');
+      if (!result) return;
+      // Acknowledge only what was sent. New keystrokes must survive slow responses.
+      setSaved(serialized);
+      setVersion(result.version);
+      setArticleStatus(result.status);
+    } catch (reason) {
+      if (reason instanceof CmsError && reason.problemType === 'urn:up24:article-version-conflict')
+        setConflict(true);
+      setSyncError(reason instanceof Error ? reason.message : 'Could not confirm the draft save.');
+    } finally {
+      setSyncing(false);
+    }
+  });
+  useEffect(() => {
+    if (!canSync) return;
+    const timer = window.setTimeout(() => void syncDraft(), 8000);
+    return () => window.clearTimeout(timer);
+  }, [canSync, draft]);
+
+  function acceptReport(result: ManagedArticle) {
+    const next = toDraft(result);
+    if (!notes.changeSummary && !notes.verificationNotes) device.clear();
+    setDraft(next);
+    setSaved(JSON.stringify(next));
+    setVersion(result.version);
+    setArticleStatus(result.status);
+    setConflict(false);
+    setSyncError('');
+  }
+
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy || syncing || conflict) return;
+    device.flush();
     setError('');
     try {
       const submitter = (event.nativeEvent as SubmitEvent).submitter;
       const intent = submitter instanceof HTMLButtonElement ? submitter.value : '';
       const forReview = intent === 'review' || proposedUpdate;
+      if (!forReview && device.offline) return;
       const input = validated(forReview);
       if (forReview) {
         if (canReview && !conflict && (!proposedUpdate || dirty)) setProposal(input);
         return;
       }
       if (pendingReview || approvedOnCurrentVersion) return;
-      const result = await onSave(input, intent === 'preview', intent === 'publish');
+      const result = await onSave(input, intent === 'preview' || intent === 'publish' ? intent : 'save');
       if (result) {
-        const next = toDraft(result);
-        setDraft(next);
-        setSaved(JSON.stringify(next));
-        setVersion(result.version);
-        setArticleStatus(result.status);
-        setConflict(false);
+        acceptReport(result);
         if (intent === 'publish' && onPublish) {
           const published = await onPublish(result);
-          if (published) {
-            const finalDraft = toDraft(published);
-            setDraft(finalDraft);
-            setSaved(JSON.stringify(finalDraft));
-            setVersion(published.version);
-            setArticleStatus(published.status);
-          }
+          if (published) acceptReport(published);
         }
       }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Check the article fields.');
+      if (reason instanceof CmsError && reason.status >= 500) setSyncError(reason.message);
       setConflict(
         reason instanceof CmsError && reason.problemType === 'urn:up24:article-version-conflict',
       );
@@ -297,7 +342,11 @@ export function ArticleEditor({
   }
   async function commitStaffArticle(request: ReviewSubmission) {
     if (!article) return;
+    device.flush();
     const review = await articleReviews.submit(article.id, request);
+    device.clear();
+    setNotes(emptyNotes);
+    setSyncError('');
     history.setData({ reviews: [review, ...(history.data?.reviews ?? [])], latestInput: null });
     setSaved(JSON.stringify(draft));
     setProposal(null);
@@ -306,6 +355,11 @@ export function ArticleEditor({
   }
   async function publishPreview() {
     if (!proposal || !onEditorPublish || busy) return;
+    device.flush();
+    if (device.offline) {
+      setError('You’re offline. Reconnect and select Publish when ready.');
+      return;
+    }
     setError('');
     try {
       const selectedPlacement = proposedUpdate ? undefined : {
@@ -315,15 +369,11 @@ export function ArticleEditor({
       };
       const published = await onEditorPublish(proposal, selectedPlacement);
       if (!published) return;
-      const next = toDraft(published);
-      setDraft(next);
-      setSaved(JSON.stringify(next));
-      setVersion(published.version);
-      setArticleStatus(published.status);
+      acceptReport(published);
       setProposal(null);
-      setConflict(false);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'The report could not be published.');
+      if (reason instanceof CmsError && reason.status >= 500) setSyncError(reason.message);
       reviewConflict(reason);
     }
   }
@@ -349,7 +399,6 @@ export function ArticleEditor({
         youtubeId: string;
         url: string;
       }>('admin/assist/video', 'POST', { videoId: id });
-      touched.current = true;
       setDraft((current) => {
         const title = current.title || details.title.slice(0, 500);
         const source = `Video source: ${details.url}${details.author ? ' · ' + details.author : ''}`;
@@ -376,6 +425,10 @@ export function ArticleEditor({
       setAssisting(false);
     }
   }
+  const saveLabel = pendingReview ? 'Submitted'
+    : busy || syncing ? 'Saving to newsroom…'
+    : unsaved ? device.status === 'stored' ? 'Saved on this device' : 'Unsaved changes'
+    : article ? 'Saved to newsroom' : 'New draft';
   return (
     <section className="article-editor">
       <div className="cms-section-heading">
@@ -401,18 +454,30 @@ export function ArticleEditor({
             </div>
           )}
         </div>
-        <span className={`save-state ${dirty ? 'is-dirty' : ''}`} role="status">
-          {pendingReview
-            ? 'Submitted'
-            : busy
-              ? 'Saving…'
-              : unsaved
-                ? 'Unsaved changes'
-                : article
-                  ? 'Saved'
-                  : 'New draft'}
+        <span className={`save-state ${unsaved ? 'is-dirty' : ''}`} role="status">
+          {saveLabel}
         </span>
       </div>
+      {!unsaved && !proposal && !pendingReview && !approvedOnCurrentVersion && (
+        <DeviceDrafts owner={user.id} basePath={adminMode ? '/admin' : '/newsroom'} articleId={article?.id ?? null} />
+      )}
+      {unsaved && device.status === 'failed' && (
+        <div className="cms-feedback is-error" role="alert">
+          <p>Device storage is full or unavailable. Keep this tab open and save to the newsroom or copy your text.</p>
+          <Button type="button" variant="outline" onClick={device.flush}>Retry</Button>
+        </div>
+      )}
+      {device.offline ? (
+        <p className="cms-feedback" role="status">You’re offline. Keep writing here. Reconnect to save or publish in the newsroom.</p>
+      ) : syncError && unsaved && !conflict ? (
+        <div className="cms-feedback is-error" role="alert">
+          <p>{syncError} Check the article desk before retrying if the result is uncertain.</p>
+          <a className="text-link" target="_blank" rel="noopener noreferrer" href={adminMode ? '/admin/articles' : '/newsroom/articles'}>Article desk</a>
+        </div>
+      ) : null}
+      {recovered && draft === recovered.draft && unsaved && (
+        <p className="field-help">Local copy restored. Review your changes before sending them to the newsroom.</p>
+      )}
       {!adminMode && workflow.error && (
         <div className="cms-feedback is-error" role="alert">
           <p>Your workflow settings could not be loaded.</p>
@@ -443,7 +508,8 @@ export function ArticleEditor({
               onBack={() => setProposal(null)}
               onCommit={commitStaffArticle}
               onConflict={reviewConflict}
-              onEvidenceChange={setReviewEvidence}
+              notes={notes}
+              onNotesChange={setNotes}
             />
           )}
         </>
@@ -578,14 +644,14 @@ export function ArticleEditor({
                 Article address
                 <input
                   name="slug"
-                  required={version !== null || (!adminMode && !editorPublication)}
+                  required={!canDeriveFields || proposedUpdate}
                   readOnly={editorPublication && proposedUpdate}
                   maxLength={500}
                   value={draft.slug}
                   onChange={(event) => set('slug', event.target.value)}
                 />
                 <span className="field-help">/news/{articleSlug || 'article-slug'}</span>
-                {helpersAllowed && version === null && (
+                {helpersAllowed && articleStatus !== 'PUBLISHED' && (
                   <Button
                     type="button"
                     size="sm"
@@ -622,7 +688,6 @@ export function ArticleEditor({
                   required={false}
                   custom={adminMode}
                   choose={(city, region) => {
-                    touched.current = true;
                     setDraft((current) => ({ ...current, city, region: region ?? current.region }));
                   }}
                 />
@@ -649,7 +714,7 @@ export function ArticleEditor({
                 {reelArticle ? 'Reel introduction' : 'Summary for readers and search'}
                 <textarea
                   name="summary"
-                  required={!adminMode && !editorPublication}
+                  required={!canDeriveFields}
                   maxLength={2000}
                   rows={3}
                   value={draft.summary}
@@ -657,13 +722,13 @@ export function ArticleEditor({
                   placeholder={
                     reelArticle
                       ? 'Introduce the Reel, credit its creator, and explain why it matters.'
-                      : adminMode || editorPublication
+                      : canDeriveFields
                         ? 'Uses the opening paragraph when left blank.'
                         : undefined
                   }
                 />
                 <span className="field-help">
-                  {adminMode || editorPublication
+                  {canDeriveFields
                     ? 'Leave blank to use the opening paragraph.'
                     : 'Write a standalone summary of the main facts.'}
                   {requireContext && ' At least 30 characters required.'}
@@ -713,8 +778,8 @@ export function ArticleEditor({
               <details className="reporting-notes" lang="en">
                 <summary>English translation {requireTranslation ? '(required)' : '(optional)'}</summary>
                 <p className="field-help">
-                  Add a reviewed translation for the English edition. Include a headline, summary,
-                  and full report.
+                  Add a reviewed translation for the English edition.
+                  {canDeriveFields ? ' A blank summary uses the opening of the English report.' : ' Include a headline, summary and full report.'}
                 </p>
                 <label>
                   English headline
@@ -760,7 +825,6 @@ export function ArticleEditor({
                     variant="outline"
                     size="sm"
                     onClick={() => {
-                      touched.current = true;
                       setDraft((current) => ({ ...current, english: emptyEnglishDraft }));
                     }}
                   >
@@ -770,6 +834,9 @@ export function ArticleEditor({
               </details>
             </div>
           </details>
+          {device.offline && (
+            <p className="field-help">Offline · {saveLabel}. Reconnect to send your changes.</p>
+          )}
           {error && (
             <p className="inline-error" role="alert">
               {error}
@@ -784,19 +851,19 @@ export function ArticleEditor({
             {!proposedUpdate && (
               <>
                 <Button
-                  disabled={busy}
+                  disabled={busy || syncing || conflict}
                   type="submit"
                   variant={adminMode && articleStatus === 'PUBLISHED' ? 'default' : 'outline'}
                 >
-                  {busy ? 'Saving…' : articleStatus === 'PUBLISHED' ? 'Save changes' : 'Save draft'}
+                  {busy || syncing ? 'Saving…' : articleStatus === 'PUBLISHED' ? 'Save changes' : 'Save draft'}
                 </Button>
                 {adminMode && onPublish && articleStatus !== 'PUBLISHED' && (
-                  <Button type="submit" name="intent" value="publish" disabled={busy}>
+                  <Button type="submit" name="intent" value="publish" disabled={busy || syncing || conflict}>
                     Save and publish
                   </Button>
                 )}
                 {!editorPublication && (
-                  <Button type="submit" name="intent" value="preview" variant="outline" disabled={busy}>
+                  <Button type="submit" name="intent" value="preview" variant="outline" disabled={busy || syncing || conflict}>
                     Save &amp; preview
                   </Button>
                 )}
@@ -807,7 +874,7 @@ export function ArticleEditor({
                 type="submit"
                 name="intent"
                 value="review"
-                disabled={busy || !canReview || conflict || (proposedUpdate && !dirty)}
+                disabled={busy || syncing || !canReview || conflict || (proposedUpdate && !dirty)}
               >
                 {editorPublication
                   ? 'Preview & publish'
@@ -816,17 +883,17 @@ export function ArticleEditor({
                     : 'Prepare review request'}
               </Button>
             )}
-            {article?.status === 'PUBLISHED' && session.data && (
+            {article?.status === 'PUBLISHED' && (
               <ContinueStoryButton
                 article={article}
-                user={session.data}
+                user={user}
                 disabled={busy || unsaved}
               />
             )}
             <Button
               type="button"
               variant="ghost"
-              disabled={busy}
+              disabled={busy || syncing}
               onClick={() => (unsaved ? setConfirmClose(true) : onCancel())}
             >
               Close editor
@@ -856,12 +923,9 @@ export function ArticleEditor({
         <ArticleConflict
           id={article.id}
           onReplace={(latest) => {
-            const next = toDraft(latest);
-            setDraft(next);
-            setSaved(JSON.stringify(next));
-            setVersion(latest.version);
-            setArticleStatus(latest.status);
-            setConflict(false);
+            device.clear();
+            setNotes(emptyNotes);
+            acceptReport(latest);
             setError('');
           }}
         />
@@ -869,13 +933,12 @@ export function ArticleEditor({
       <ConfirmDialog
         open={confirmClose}
         onOpenChange={setConfirmClose}
-        title="Leave without saving?"
-        description="Your unsaved changes will be lost. Save the report or keep editing to preserve them."
-        confirmLabel="Discard changes"
+        title="Close this report?"
+        description="Keep a copy on this device and resume it from the article desk. This won’t publish the report."
+        confirmLabel="Keep copy and close"
         cancelLabel="Keep editing"
-        destructive
         onConfirm={() => {
-          allowLeave.current = true;
+          if (!device.flush()) throw new Error('No device storage available. Keep editing or save to the newsroom first.');
           onDirty(false);
           onCancel();
         }}

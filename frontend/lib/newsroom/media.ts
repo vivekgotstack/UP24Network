@@ -1,4 +1,4 @@
-import { cms, csrfHeaders, type Account } from '@/lib/cms';
+import { csrfHeaders, currentSession } from '@/lib/cms';
 
 export const photoPagePath = (page: number) => `admin/media?page=${page}&size=24`;
 
@@ -27,7 +27,8 @@ export type MediaPage = {
   quotaBytes: number;
 };
 export async function uploadPhotograph(file: File, keepInLibrary: boolean): Promise<MediaAsset> {
-  await cms<Account>('auth/me');
+  if (!(await currentSession())?.newsroomAccess)
+    throw new Error('Sign in to the newsroom to upload a photograph.');
   const data = new FormData();
   data.set('file', file);
   data.set('keepInLibrary', String(keepInLibrary));

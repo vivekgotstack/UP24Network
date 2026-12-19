@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { LoadingRows, WorkspaceSkeleton } from '@/components/page-skeleton';
@@ -39,6 +39,7 @@ export function AdminConsole({
     router = useRouter(),
     user = session.data;
   const client = useQueryClient();
+  const recoveryId = useSearchParams().get('recover');
   const [createdId, setCreatedId] = useState<string>();
   const [editorGeneration, setEditorGeneration] = useState(0);
   const [navigationTarget, setNavigationTarget] = useState<string | null>(null);
@@ -99,7 +100,7 @@ export function AdminConsole({
       if (success) setNotice(success);
       return result;
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'The action could not be completed.');
+      if (!propagate) setError(reason instanceof Error ? reason.message : 'The action could not be completed.');
       if (reason instanceof CmsError && [401, 403].includes(reason.status)) void session.refetch();
       if (reason instanceof CmsError && reason.status === 409) void articleData.refetch();
       if (propagate) throw reason;
@@ -109,7 +110,7 @@ export function AdminConsole({
     }
   }
   if (session.isLoading || session.data === null) return <WorkspaceSkeleton />;
-  if (session.error)
+  if (session.error && !user)
     return (
       <main id="main-content" className="empty-state" role="alert">
         <h1>The newsroom could not be opened.</h1>
@@ -131,7 +132,7 @@ export function AdminConsole({
     overview: workspace === 'admin' ? 'Administration' : 'Reporting desk',
     articles: 'Article desk',
     trash: 'Withdrawn & trash',
-    editor: articleId
+    editor: effectiveId
       ? workspace === 'admin'
         ? 'Edit report'
         : 'Report workspace'
@@ -143,7 +144,8 @@ export function AdminConsole({
   const active = ['editor', 'preview'].includes(section) ? 'articles' : section;
   const row = effectiveId ? reportData.data : null;
   const loading = articleData.isLoading || reportData.isLoading || jobData.isLoading;
-  const blocked = busy || Boolean(loadError);
+  const staleReport = section === 'editor' && row && loadError && loadError.status >= 500;
+  const blocked = busy || Boolean(loadError && !staleReport);
   const counts = articleData.data?.counts;
   const published = counts?.PUBLISHED ?? 0;
   const youtubeJob = jobs.find((job) => job.key === 'youtube');
@@ -155,11 +157,12 @@ export function AdminConsole({
   }
   const refresh = () =>
     Promise.all([articleData.refetch(), reportData.refetch(), jobData.refetch()]);
-  const refreshArticles = () =>
+  const refreshArticles = (savedId: string) =>
     client.invalidateQueries({
       predicate: (query) =>
         query.queryKey[0] === 'newsroom' &&
         query.queryKey[1] === user.id &&
+        query.queryKey[2] !== `admin/articles/${savedId}` &&
         String(query.queryKey[2]).startsWith('admin/articles'),
     });
   return (
@@ -201,6 +204,12 @@ export function AdminConsole({
         </div>
       </header>
       <AdminNavigation active={active} staff={workspace === 'staff'} />
+      {session.error && (
+        <div className="cms-feedback is-error" role="alert">
+          <p>Could not check your session. Reconnect and retry before sending changes.</p>
+          <Button variant="outline" size="sm" onClick={() => void session.refetch()}>Retry</Button>
+        </div>
+      )}
       {(error || notice) && (
         <div
           className={error ? 'cms-feedback is-error' : 'cms-feedback'}
@@ -220,7 +229,7 @@ export function AdminConsole({
       )}
       {loadError && (
         <div className="cms-feedback is-error" role="alert">
-          <p>{loadError.message} Actions are paused until access is refreshed.</p>
+          <p>{loadError.message} {staleReport ? 'You can keep editing the open copy.' : 'Actions are paused until access is refreshed.'}</p>
           <Button variant="outline" size="sm" onClick={() => act(refresh)}>
             Retry
           </Button>
@@ -413,32 +422,34 @@ export function AdminConsole({
             ) : (
               <>
                 <ArticleEditor
-                  adminMode={user.role === 'ADMIN'}
-                  key={`${articleId ?? 'new'}:${editorGeneration}`}
+                  user={user}
+                  recoveryId={recoveryId}
+                  key={`${user.id}:${articleId ?? 'new'}:${editorGeneration}:${recoveryId ?? ''}`}
                   article={row ?? null}
                   busy={blocked}
                   onDirty={setDirty}
-                  onCancel={() => window.location.assign(`${basePath}/articles`)}
-                  onSave={(draft, preview, stayInEditor) =>
-                    act(
-                      async () => {
-                        const saved = await articleDesk.save(effectiveId, draft);
-                        setCreatedId(saved.id);
-                        client.setQueryData(
-                          ['newsroom', user.id, `admin/articles/${saved.id}`],
-                          saved,
-                        );
-                        await refreshArticles();
-                        setDirty(false);
-                        if (preview) router.push(`${basePath}/articles/${saved.id}/preview`);
-                        else if (!articleId && !stayInEditor)
-                          router.replace(`${basePath}/articles/${saved.id}`);
-                        return saved;
-                      },
-                      'Article saved.',
-                      true,
-                    )
-                  }
+                  onCancel={() => router.push(`${basePath}/articles`)}
+                  onSave={(draft, intent) => {
+                    const save = async () => {
+                      if (intent === 'autosave' && session.isStale) {
+                        const current = await session.refetch({ cancelRefetch: false });
+                        if (current.error) throw current.error;
+                        if (current.data?.id !== user.id || !current.data.newsroomAccess) return;
+                      }
+                      const saved = await articleDesk.save(effectiveId, draft);
+                      const path = `${basePath}/articles/${saved.id}`;
+                      client.setQueryData(['newsroom', user.id, `admin/articles/${saved.id}`], saved);
+                      setCreatedId(saved.id);
+                      void refreshArticles(saved.id);
+                      if (intent === 'preview') router.push(`${path}/preview`);
+                      else if (!effectiveId && window.location.pathname === `${basePath}/articles/new`) {
+                        // Make reload open the saved ID without remounting a form mid-keystroke.
+                        window.history.replaceState(null, '', path + window.location.search);
+                      }
+                      return saved;
+                    };
+                    return intent === 'autosave' ? save() : act(save, 'Article saved.', true);
+                  }}
                   onPublish={
                     user.role === 'ADMIN'
                       ? (saved) =>
@@ -453,7 +464,7 @@ export function AdminConsole({
                                 ['newsroom', user.id, `admin/articles/${published.id}`],
                                 published,
                               );
-                              await refreshArticles();
+                              void refreshArticles(published.id);
                               if (!articleId)
                                 router.replace(`${basePath}/articles/${published.id}`);
                               return published;
@@ -471,7 +482,7 @@ export function AdminConsole({
                     );
                     setCreatedId(published.id);
                     setDirty(false);
-                    void refreshArticles();
+                    void refreshArticles(published.id);
                     if (!articleId) router.replace(`${basePath}/articles/${published.id}`);
                     return published;
                   }, 'Report published.', true) : undefined}
@@ -561,12 +572,10 @@ export function AdminConsole({
           if (!open) setNavigationTarget(null);
         }}
         title="Leave this unsaved report?"
-        description="Your unsaved changes will be lost. Save the report or keep editing to preserve them."
-        confirmLabel="Discard changes and leave"
+        description="Your changes haven’t been sent to the newsroom. If device storage is available, you can resume from the article desk on this device."
+        confirmLabel="Leave editor"
         cancelLabel="Keep editing"
-        destructive
         onConfirm={() => {
-          setDirty(false);
           if (navigationTarget) router.push(navigationTarget);
         }}
       />

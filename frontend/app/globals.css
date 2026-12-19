@@ -9,6 +9,10 @@
 @import './edition.css';
 @import '../public/brand/emblem.css';
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+html[lang='en'] .error-copy[lang='hi'],
+html:not([lang='en']) .error-copy[lang='en'] {
+  display: none;
+}
 @font-face {
   font-family: 'Noto Serif Devanagari';
   font-weight: 400 700;
