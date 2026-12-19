@@ -2,6 +2,8 @@ import 'server-only';
 import { cache } from 'react';
 import type { SiteLocale } from '@/lib/locale';
 
+export type GalleryItem = { url: string; caption: string };
+
 export type Article = {
   id?: string | null;
   slug: string;
@@ -16,6 +18,7 @@ export type Article = {
   image: string;
   imageAlt: string;
   mediaCredit?: string | null;
+  gallery?: GalleryItem[];
   tags?: string[];
   videoUrl: string | null;
   paragraphs: string[];

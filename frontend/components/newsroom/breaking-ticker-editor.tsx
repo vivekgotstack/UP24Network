@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useMutation } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { cms, type Account } from '@/lib/cms';
@@ -68,8 +69,16 @@ export function BreakingTickerEditor({ user }: { user: Account }) {
             />
           </label>
           <p id="breaking-ticker-help" className="cms-muted">
-            Add up to three headlines. With no custom headlines, the ticker uses recent reports
-            marked Breaking News, then today’s main headline if there are none.
+            Add up to three custom headlines. Clear them to show the newest reports marked
+            Breaking News, or the lead story when no tags are active.
+            {user.role === 'ADMIN' && (
+              <>
+                {' '}
+                <Link className="text-link" href="/admin/settings#breaking-news">
+                  Adjust the headline limit and tag lifetime
+                </Link>
+              </>
+            )}
           </p>
           <div className="cms-row-actions">
             <Button type="submit" variant="outline" disabled={!canAdd || save.isPending}>

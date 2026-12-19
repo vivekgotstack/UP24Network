@@ -198,6 +198,7 @@ async function proxy(request: NextRequest, context: Context) {
     }
     if (mutation && response.ok) {
       if (
+        path === 'admin/publication/settings' ||
         (path.startsWith('admin/articles') && !path.endsWith('/review')) ||
         (path.startsWith('admin/article-reviews/batches/') && path.endsWith('/approve'))
       ) {

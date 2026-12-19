@@ -3,6 +3,7 @@
 import { useId, useState, type SubmitEvent } from 'react';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
+import { ArticleGallery } from '@/components/article-gallery';
 import { YouTubeStory } from '@/components/youtube-story';
 import type { Account } from '@/lib/cms';
 import { canonicalReelUrl } from '@/lib/instagram';
@@ -11,7 +12,7 @@ import { allowedMedia, toDraft, type Draft, type EnglishArticleDraft } from '@/l
 import { useNewsroomResource } from '@/lib/session';
 import styles from './editorial-review-queue.module.css';
 
-const fields: { key: Exclude<keyof Draft, 'english' | 'topicLines'>; label: string }[] = [
+const fields: { key: Exclude<keyof Draft, 'english' | 'topicLines' | 'gallery'>; label: string }[] = [
   { key: 'title', label: 'Headline' },
   { key: 'slug', label: 'Article address' },
   { key: 'summary', label: 'Summary' },
@@ -46,6 +47,9 @@ function ReviewComparison({ detail }: { detail: ReviewDetail }) {
   });
   const beforeTopics = current?.topicLines.replaceAll('\n', ' · ') ?? '';
   const afterTopics = detail.input.tags?.join(' · ') ?? beforeTopics;
+  const beforeGallery = current?.gallery ?? [];
+  const gallery = detail.input.gallery ?? beforeGallery;
+  const galleryChanged = JSON.stringify(beforeGallery) !== JSON.stringify(gallery);
   const changes = [
     ...values,
     ...(beforeTopics === afterTopics
@@ -70,7 +74,14 @@ function ReviewComparison({ detail }: { detail: ReviewDetail }) {
   return (
     <section className={styles.comparison} aria-labelledby={`changes-${detail.id}`}>
       <h5 id={`changes-${detail.id}`}>{current ? 'Proposed changes' : 'Submitted article'}</h5>
-      {changes.length === 0 && <p>The submitted article matches the saved version.</p>}
+      {changes.length === 0 && !galleryChanged && <p>The submitted article matches the saved version.</p>}
+      {galleryChanged && current && (
+        <details>
+          <summary>Gallery changed · {beforeGallery.length} → {gallery.length} items</summary>
+          <ArticleGallery items={beforeGallery} credit={current.mediaCredit} />
+        </details>
+      )}
+      <ArticleGallery items={gallery} credit={detail.input.mediaCredit} />
       {changes.map(({ key, label, before, after, long }) => (
         <section className={styles.comparisonField} key={key} aria-label={label}>
           <h6>{label}</h6>

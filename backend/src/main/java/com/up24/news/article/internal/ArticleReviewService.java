@@ -152,7 +152,8 @@ class ArticleReviewService {
         var snapshot = new ArticleDesk.Input(proposed.title(), proposed.slug(), proposed.summary(), proposed.category(),
                 proposed.city(), reel==null?trimMedia(proposed.image()):null, reel==null?proposed.imageAlt():"", trimMedia(proposed.videoUrl()), proposed.youtubeId(),
                 proposed.body(), article.version(), proposed.sourceNotes(), proposed.region(), null, reel, proposed.english(),
-                ArticleFieldPolicy.tags(proposed.tags()), ArticleFieldPolicy.mediaCredit(proposed.mediaCredit()));
+                ArticleFieldPolicy.tags(proposed.tags()), ArticleFieldPolicy.mediaCredit(proposed.mediaCredit()),
+                null, ArticleFieldPolicy.gallery(proposed));
         return new CheckedSubmission(article, snapshot, kind);
     }
 

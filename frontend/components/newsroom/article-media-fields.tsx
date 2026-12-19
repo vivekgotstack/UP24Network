@@ -33,6 +33,8 @@ export function ArticleMediaFields({
   assisting,
   helpersAllowed,
   requireMediaCredit,
+  uploading,
+  onBusyChange,
   set,
   onVideoDetails,
 }: {
@@ -43,6 +45,8 @@ export function ArticleMediaFields({
   assisting: boolean;
   helpersAllowed: boolean;
   requireMediaCredit: boolean;
+  uploading: boolean;
+  onBusyChange: (busy: boolean) => void;
   set: (key: MediaKey, value: string) => void;
   onVideoDetails: () => void;
 }) {
@@ -57,7 +61,11 @@ export function ArticleMediaFields({
     : null;
   const format = youtube ? 'youtube' : (videoFormat ?? preferredFormat);
   const photoUpload = (
-    <MediaUpload disabled={busy} onUploaded={(asset) => updatePhotograph(asset.url)} />
+    <MediaUpload
+      disabled={busy || uploading}
+      onBusyChange={onBusyChange}
+      onUploaded={(asset) => updatePhotograph(asset.url)}
+    />
   );
   const creditField = (
     <label>
@@ -154,6 +162,7 @@ export function ArticleMediaFields({
         Lead format
         <select
           name="leadFormat"
+          disabled={uploading}
           value={format}
           onChange={(event) => selectFormat(event.target.value as MediaFormat)}
         >
@@ -167,7 +176,8 @@ export function ArticleMediaFields({
       </label>
       {format === 'upload' && (
         <VideoUpload
-          disabled={busy}
+          disabled={busy || uploading}
+          onBusyChange={onBusyChange}
           onReady={(video) => updateVideoSource('videoUrl', video.url)}
         />
       )}
@@ -177,6 +187,7 @@ export function ArticleMediaFields({
             YouTube link or video ID
             <input
               name="youtubeId"
+              disabled={uploading}
               maxLength={2000}
               value={draft.youtubeId}
               onChange={(event) => updateVideoSource('youtubeId', event.target.value)}
@@ -189,7 +200,7 @@ export function ArticleMediaFields({
               variant="outline"
               size="sm"
               className={styles.detailsButton}
-              disabled={!youtube || assisting}
+              disabled={!youtube || assisting || uploading}
               onClick={onVideoDetails}
             >
               {assisting ? 'Fetching video details…' : 'Fetch video details'}
@@ -202,6 +213,7 @@ export function ArticleMediaFields({
           Direct video source
           <input
             name="videoUrl"
+            disabled={uploading}
             maxLength={2000}
             value={draft.videoUrl}
             onChange={(event) => updateVideoSource('videoUrl', event.target.value)}
@@ -214,6 +226,7 @@ export function ArticleMediaFields({
         {format === 'photo' ? 'Photograph address' : 'Video poster address'}
         <input
           name="image"
+          disabled={uploading}
           maxLength={2000}
           value={draft.image}
           onChange={(event) => updatePhotograph(event.target.value)}

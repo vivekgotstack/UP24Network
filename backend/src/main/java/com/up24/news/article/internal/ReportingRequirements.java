@@ -40,11 +40,12 @@ final class ReportingRequirements {
         draft(input);
         if (policy.requireDateline() && !present(input.city())) reject("Add a location or dateline for this report.");
         if (policy.requireSources() && !present(input.sourceNotes())) reject("Add your reporting sources and verification notes.");
-        if (policy.requireMedia() && !photograph(input) && !footage(input)) reject("Choose a report photograph or video.");
+        boolean hasMedia = photograph(input) || footage(input) || (input.gallery() != null && !input.gallery().isEmpty());
+        if (policy.requireMedia() && !hasMedia) reject("Choose a report photograph or video.");
         if (photograph(input) && !present(input.imageAlt())) reject("Describe the photograph for readers using assistive technology.");
         if (policy.requireEnglishTranslation() && ArticleFieldPolicy.english(input.english()) == null)
             reject("Add the English headline, summary, and report.");
-        if (policy.requireMediaCredit() && (photograph(input) || footage(input))) {
+        if (policy.requireMediaCredit() && hasMedia) {
             String credit = ArticleFieldPolicy.mediaCredit(input.mediaCredit());
             if (credit == null || credit.length() < 2) reject("Credit the photographer, video creator or media owner.");
         }

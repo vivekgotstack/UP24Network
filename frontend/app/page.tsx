@@ -92,9 +92,12 @@ export default async function Home({
   const localeRequest = getReaderLocale();
   const tickerRequest = Promise.all([settingsRequest, localeRequest]).then(async ([settings, locale]) => {
     const legacy = settings.breakingTicker?.trim();
-    const custom = settings.breakingHeadlines ?? (legacy ? [legacy] : []);
+    const custom = (settings.breakingHeadlines ?? (legacy ? [legacy] : []))
+      .map((text) => text.trim())
+      .filter(Boolean);
     if (custom.length) return custom.map((text) => ({ text }));
-    const breaking = await getArticlePage({ breakingOnly: true, size: 3 }).catch(() => null);
+    const limit = Math.min(5, Math.max(3, settings.breakingTickerLimit ?? 5));
+    const breaking = await getArticlePage({ breakingOnly: true, size: limit }).catch(() => null);
     return breaking?.items.filter(homepageCards(locale)).map((article) => tickerHeadline(article, locale)) ?? [];
   });
   const [written, settings, locale, requestHeaders, headlines] = await Promise.all([

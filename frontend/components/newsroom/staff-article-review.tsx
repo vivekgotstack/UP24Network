@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
+import { ArticleGallery } from '@/components/article-gallery';
 import { textLanguage } from '@/lib/language';
 import type { Review, ReviewSubmission } from '@/lib/newsroom/reviews';
 import type { ReviewNotes } from '@/lib/newsroom/device-drafts';
@@ -128,6 +129,7 @@ export function StaffReviewStatus({
               <p className={styles.prose} lang={textLanguage(latestInput.body)}>
                 {latestInput.body}
               </p>
+              <ArticleGallery items={latestInput.gallery} credit={latestInput.mediaCredit} />
               {latestInput.english?.title && (
                 <section lang="en">
                   <h4>English translation</h4>
@@ -245,6 +247,7 @@ export function StaffEditorialSubmission({
           <p className={styles.prose} lang={textLanguage(proposal.body)}>
             {proposal.body}
           </p>
+          <ArticleGallery items={proposal.gallery} credit={proposal.mediaCredit} />
         </div>
       </details>
       <fieldset className={styles.evidence} disabled={busy}>

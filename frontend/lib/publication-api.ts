@@ -21,6 +21,8 @@ export type PublicationSettings = {
   homepageAirQualityCities: string[];
   breakingTicker?: string;
   breakingHeadlines?: string[];
+  breakingTickerLimit?: number;
+  breakingExpiryHours?: number;
   authorProfiles?: AuthorProfile[];
   grievanceOfficerName?: string | null;
   grievanceEmail?: string | null;

@@ -1,4 +1,4 @@
-import type { Article } from '@/lib/articles';
+import type { Article, GalleryItem } from '@/lib/articles';
 export type ManagedArticle = {
   id: string;
   authorId: string | null;
@@ -42,6 +42,7 @@ export type Draft = {
   sourceNotes: string;
   byline: string;
   mediaCredit: string;
+  gallery: GalleryItem[];
   topicLines: string;
 };
 export type SaveArticle = Omit<Draft, 'reelUrl' | 'english' | 'mediaCredit' | 'topicLines'> & {
@@ -69,6 +70,7 @@ export const emptyDraft: Draft = {
   sourceNotes: '',
   byline: '',
   mediaCredit: '',
+  gallery: [],
   topicLines: '',
 };
 export function toDraft(row?: ManagedArticle | null): Draft {
@@ -97,6 +99,7 @@ export function toDraft(row?: ManagedArticle | null): Draft {
         sourceNotes: row.sourceNotes ?? '',
         byline: row.article.author,
         mediaCredit: row.article.mediaCredit ?? '',
+        gallery: row.article.gallery ?? [],
         topicLines: (row.article.tags ?? []).join('\n'),
       }
     : { ...emptyDraft };

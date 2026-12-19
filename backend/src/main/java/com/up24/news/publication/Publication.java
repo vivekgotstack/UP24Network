@@ -21,6 +21,7 @@ public interface Publication {
     record Settings(String tagline, boolean announcementEnabled, String announcement, String footerDescription,
                     boolean showRashifal, boolean showVideo, boolean showCricketScores, boolean showAirQuality,
                     List<String> homepageAirQualityCities, List<String> breakingHeadlines,
+                    int breakingTickerLimit, int breakingExpiryHours,
                     String grievanceOfficerName, String grievanceEmail, List<AuthorProfile> authorProfiles,
                     long version, Instant updatedAt) {
         @JsonProperty("breakingTicker")
@@ -33,6 +34,7 @@ public interface Publication {
         }
     }
     record BreakingTicker(String text, List<String> headlines, long version) {}
+    record BreakingExpiryChanged(int previousHours, int hours) {}
     record BreakingTickerInput(@Size(max=240) String text,
                                @Size(max=3) List<@NotBlank @Size(max=240) String> headlines,
                                @NotNull @PositiveOrZero Long version) {}
@@ -43,6 +45,8 @@ public interface Publication {
                          @JsonInclude(JsonInclude.Include.NON_NULL) Boolean showAirQuality,
                          @JsonInclude(JsonInclude.Include.NON_NULL) @Size(max=2)
                          List<@NotBlank @Size(max=64) @Pattern(regexp="[a-z]+(?:-[a-z]+)*") String> homepageAirQualityCities,
+                         @JsonInclude(JsonInclude.Include.NON_NULL) @Min(3) @Max(5) Integer breakingTickerLimit,
+                         @JsonInclude(JsonInclude.Include.NON_NULL) @Min(1) @Max(72) Integer breakingExpiryHours,
                          @JsonInclude(JsonInclude.Include.NON_NULL) @Size(max=120) String grievanceOfficerName,
                          @JsonInclude(JsonInclude.Include.NON_NULL) @Email @Size(max=254) String grievanceEmail,
                          @JsonInclude(JsonInclude.Include.NON_NULL) @Size(max=100) List<@NotNull @Valid AuthorProfile> authorProfiles,

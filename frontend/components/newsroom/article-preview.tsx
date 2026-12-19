@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { ArticleProse } from '@/components/article-prose';
+import { ArticleGallery } from '@/components/article-gallery';
 import { NewsImage } from '@/components/news-image';
 import { EditorialVideoPreview } from '@/components/newsroom/editorial-video-preview';
 import { textLanguage } from '@/lib/language';
@@ -54,6 +55,7 @@ export function ArticlePreview({
         />
         <div className="article-body">
           <ArticleProse paragraphs={row.article.paragraphs} heading="h3" />
+          <ArticleGallery items={row.article.gallery} credit={row.article.mediaCredit ?? undefined} />
         </div>
         {row.article.english && (
           <details className="reporting-notes" lang="en">

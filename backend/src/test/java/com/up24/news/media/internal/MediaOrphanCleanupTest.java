@@ -2,6 +2,9 @@ package com.up24.news.media.internal;
 
 import com.up24.news.article.ArticleDesk;
 import com.up24.news.article.ArticleLifecycle;
+import com.up24.news.article.ArticleMediaUsage;
+import com.up24.news.article.ArticleOperationException;
+import com.up24.news.article.ArticleView.GalleryItem;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,6 +14,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 import software.amazon.awssdk.services.cloudfront.model.CloudFrontException;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.*;
@@ -21,6 +25,7 @@ import static org.mockito.Mockito.*;
 class MediaOrphanCleanupTest {
     @Autowired private ArticleDesk desk;
     @Autowired private ArticleLifecycle lifecycle;
+    @Autowired private ArticleMediaUsage usage;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private MediaStore media;
     @Autowired private VideoStore videoStore;
@@ -106,6 +111,35 @@ class MediaOrphanCleanupTest {
         assertThat(videoStore.find(activeReservation).orElseThrow().view().state()).isEqualTo("READY");
     }
 
+    @Test void galleryAssetsSurviveEditsAndRestoresAndAreReleasedOnlyWhenUnreferenced() {
+        String shared = image();
+        var video = video("10 minutes");
+        var gallery = List.of(new GalleryItem(videoUrl(video), "Interview"), new GalleryItem(photo(shared), "Reporter"));
+        var draft = save(null, null, null, gallery);
+        assertThat(draft.article().gallery()).isEqualTo(gallery);
+        assertThat(usage.inUse(videoUrl(video))).isTrue();
+        var edit = save(draft, null, null, List.of());
+        assertThat(edit.article().gallery()).isEmpty();
+        assertThat(usage.inUse(photo(shared))).isTrue();
+        assertThat(usage.inUse(videoUrl(video))).isTrue();
+        var restored = lifecycle.restoreRevision(draft.id(), draft.version(), edit.version(), actor);
+        assertThat(restored.article().gallery()).isEqualTo(gallery);
+        save(null, null, null, List.of(gallery.getLast()));
+        var trash = lifecycle.change(restored.id(), restored.version(), ArticleLifecycle.Action.TRASH, actor);
+        lifecycle.purge(trash.id(), trash.version(), actor);
+        assertThat(media.find(shared)).isPresent();
+        assertThat(videoStore.find(video).orElseThrow().view().state()).isEqualTo("DELETING");
+    }
+
+    @Test void missingPhotosAndUnfinishedVideosCannotBeAttached() {
+        var clip = video("10 minutes");
+        jdbc.update("UPDATE video_asset SET state='PROCESSING' WHERE id=?", clip);
+        for (String url : List.of(photo(hex() + hex()), videoUrl(clip))) {
+            assertThatThrownBy(() -> save(null, null, null, List.of(new GalleryItem(url, ""))))
+                    .isInstanceOf(ArticleOperationException.class);
+        }
+    }
+
     private String image() {
         var id=hex()+hex();
         jdbc.update("""
@@ -127,9 +161,13 @@ class MediaOrphanCleanupTest {
     }
 
     private ArticleDesk.Managed save(ArticleDesk.Managed previous,String image,String video) {
+        return save(previous, image, video, null);
+    }
+
+    private ArticleDesk.Managed save(ArticleDesk.Managed previous,String image,String video,List<GalleryItem> gallery) {
         var input=new ArticleDesk.Input("Media report",previous==null?"media-"+UUID.randomUUID():previous.article().slug(),
                 "A media report summary.","India","Lucknow",image,"A photograph",video,null,"A complete paragraph for the report.",
-                previous==null?null:previous.version(),"Source notes.","uttar-pradesh");
+                previous==null?null:previous.version(),"Source notes.","uttar-pradesh",null,null,null,null,null,null,gallery);
         return desk.save(previous==null?null:previous.id(),input,actor,"Editor");
     }
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { emptyDraft, type Draft } from './types';
+import { allowedMedia, emptyDraft, type Draft } from './types';
 import type { ReviewSubmission } from './reviews';
 
 export type ReviewNotes = Pick<ReviewSubmission, 'changeSummary' | 'verificationNotes'>;
@@ -21,13 +21,20 @@ function read(owner: string, id: string): DeviceDraft | null {
     const raw = localStorage.getItem(prefix(owner) + id);
     if (!raw) return null;
     const item: DeviceDraft = JSON.parse(raw);
+    // Copies saved before gallery support contain only the lead media.
+    item.draft.gallery ??= [];
     if (
       item.id !== id ||
       !Number.isFinite(item.savedAt) ||
       !(item.articleId === null || /^[a-f0-9-]{36}$/i.test(item.articleId)) ||
       !(item.version === null || Number.isInteger(item.version)) ||
       !Object.keys(emptyDraft).every(
-        (key) => key === 'english' || typeof item.draft[key as keyof Draft] === 'string',
+        (key) => key === 'english' || key === 'gallery' || typeof item.draft[key as keyof Draft] === 'string',
+      ) ||
+      !Array.isArray(item.draft.gallery) ||
+      !item.draft.gallery.every(({ url, caption }) =>
+        typeof caption === 'string' && typeof url === 'string' && url.startsWith('/media/') &&
+        allowedMedia(url, !url.startsWith('/media/videos/'))
       ) ||
       !Object.keys(emptyDraft.english).every(
         (key) => typeof item.draft.english[key as keyof Draft['english']] === 'string',

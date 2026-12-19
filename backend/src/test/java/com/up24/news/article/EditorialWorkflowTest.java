@@ -33,6 +33,7 @@ class EditorialWorkflowTest {
     @Autowired ObjectMapper json;
     @Autowired Accounts accounts;
     @Autowired ArticleDesk desk;
+    @Autowired ArticleMediaUsage media;
     @Autowired JdbcTemplate jdbc;
     private Accounts.Account editor;
     private Accounts.Account reporter;
@@ -91,15 +92,49 @@ class EditorialWorkflowTest {
         mvc.perform(put(endpoint).with(user(editor.email())).with(verified(editor.email())).with(csrf())
                         .contentType("application/json")
                         .content(json.writeValueAsString(Map.of("headlines", headlines, "version", version + 1))))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.headlines").value(headlines));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.headlines").value(org.hamcrest.Matchers.equalTo(headlines)));
         mvc.perform(get("/api/publication/settings"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.breakingHeadlines").value(headlines));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.breakingHeadlines").value(org.hamcrest.Matchers.equalTo(headlines)));
         mvc.perform(put(endpoint).with(user(editor.email())).with(verified(editor.email())).with(csrf())
                         .contentType("application/json")
                         .content(json.writeValueAsString(Map.of("headlines", List.of(), "version", version + 2))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.headlines").isEmpty())
                 .andExpect(jsonPath("$.text").value(""));
+    }
+
+    @Test void onlyAdminsCanAdjustBreakingDefaultsAndShorteningTheWindowClearsExistingTags() throws Exception {
+        String endpoint = "/api/admin/publication/settings";
+        var result = mvc.perform(get(endpoint).with(user(owner.email())).with(verified(owner.email())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.breakingTickerLimit").value(5))
+                .andExpect(jsonPath("$.breakingExpiryHours").value(24)).andReturn();
+        var settings = (com.fasterxml.jackson.databind.node.ObjectNode) json.readTree(result.getResponse().getContentAsByteArray());
+        settings.remove(List.of("updatedAt", "breakingTicker", "breakingHeadlines"));
+        settings.put("breakingTickerLimit", 4).put("breakingExpiryHours", 6);
+        mvc.perform(put(endpoint).with(user(editor.email())).with(verified(editor.email())).with(csrf())
+                        .contentType("application/json").content(settings.toString()))
+                .andExpect(status().isForbidden());
+        for (var invalid : List.of(settings.deepCopy().put("breakingTickerLimit", 2),
+                settings.deepCopy().put("breakingTickerLimit", 6), settings.deepCopy().put("breakingExpiryHours", 0),
+                settings.deepCopy().put("breakingExpiryHours", 73))) {
+            mvc.perform(put(endpoint).with(user(owner.email())).with(verified(owner.email())).with(csrf())
+                            .contentType("application/json").content(invalid.toString()))
+                    .andExpect(status().isBadRequest());
+        }
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO article_record(id,slug,title,summary,category,author,status,published_at,breaking)
+                VALUES (?,?,'Headline','Summary','India','Desk','PUBLISHED',CURRENT_TIMESTAMP - INTERVAL '7 hours',TRUE)
+                """, id, "expiry-" + id);
+        assertThat(desk.find(id).orElseThrow().article().breaking()).isTrue();
+        mvc.perform(put(endpoint).with(user(owner.email())).with(verified(owner.email())).with(csrf())
+                        .contentType("application/json").content(settings.toString()))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/publication/settings")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.breakingTickerLimit").value(4))
+                .andExpect(jsonPath("$.breakingExpiryHours").value(6));
+        assertThat(jdbc.queryForObject("SELECT breaking FROM article_record WHERE id=?", Boolean.class, id)).isFalse();
     }
 
     @Test void editorCanPreviewAndReleaseWithOptionalFieldsAndDailyPlacement() throws Exception {
@@ -207,6 +242,33 @@ class EditorialWorkflowTest {
     private org.springframework.test.web.servlet.ResultActions reward(String batch) throws Exception {
         return mvc.perform(post(batch+"/reward").with(user(owner.email())).with(verified(owner.email())).with(csrf())
                 .contentType("application/json").content(json.writeValueAsString(Map.of("note", "Recorded the owner's editorial recognition."))));
+    }
+
+    @Test void gallerySurvivesReviewPublicationLegacyEditsAndContinuation() throws Exception {
+        String slug = "gallery-" + UUID.randomUUID();
+        String hash = UUID.randomUUID().toString().replace("-", "").repeat(2);
+        String photo = "/media/" + hash + ".webp";
+        jdbc.update("""
+                INSERT INTO media_asset(id,original_name,bytes,original_bytes,width,height,object_key)
+                VALUES (?,'station.webp',3,3,1,1,?)
+                """, hash, hash + ".webp");
+        var draft = desk.save(null, input(slug, "Bus service", null), reporter.id(), reporter.displayName());
+        var proposal = new ArticleDesk.Input("Bus service", slug, STANDFIRST, "Uttar Pradesh", "Lucknow",
+                null, null, null, null, REPORT, draft.version(), "Verified the timetable with the bus dispatcher.",
+                "uttar-pradesh", null, null, null, TOPICS, PHOTO_CREDIT, null,
+                List.of(new ArticleView.GalleryItem(photo, "  Bus stop  ")));
+        UUID review = submit(draft, reporter, proposal);
+        assertThat(desk.find(draft.id()).orElseThrow().article().gallery()).isEmpty();
+        assertThat(media.inUse(photo)).isTrue();
+        approve(review, reporter).andExpect(status().isOk());
+        var published = desk.find(draft.id()).orElseThrow();
+        desk.save(draft.id(), input(slug, "Edited bus service", published.version()), owner.id(), owner.displayName());
+        mvc.perform(get("/api/articles/by-slug/" + slug)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.gallery[0].url").value(photo))
+                .andExpect(jsonPath("$.gallery[0].caption").value("Bus stop"));
+        mvc.perform(post("/api/admin/articles/" + draft.id() + "/continuations")
+                        .with(user(editor.email())).with(verified(editor.email())).with(csrf()))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.article.gallery[0].url").value(photo));
     }
 
     @Test void englishTranslationPublishesThroughReviewAndSurvivesALegacyEdit() throws Exception {

@@ -4,6 +4,7 @@ import com.up24.news.publication.Publication;
 import com.up24.news.publication.PublicationException;
 import jakarta.validation.Validator;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -18,10 +19,12 @@ class PublicationService implements Publication {
     private final PublicationRepository repository;
     private final Validator validator;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
     private final String privateAdminEmail;
-    PublicationService(PublicationRepository repository, Validator validator, Clock clock,
+    PublicationService(PublicationRepository repository, Validator validator, Clock clock, ApplicationEventPublisher events,
                        @Value("${up24.newsroom.admin-email:}") String privateAdminEmail) {
         this.repository=repository; this.validator=validator; this.clock=clock;
+        this.events=events;
         this.privateAdminEmail = privateAdminEmail.strip();
     }
     @Override public Settings settings() { return repository.settings(); }
@@ -51,9 +54,13 @@ class PublicationService implements Publication {
         if (StringUtils.hasText(input.grievanceEmail()) && privateAdminEmail.equalsIgnoreCase(input.grievanceEmail())) {
             throw new PublicationException(INVALID_INPUT, "Use a public grievance email address separate from the newsroom login.");
         }
+        int previousHours = repository.settings().breakingExpiryHours();
         if (!repository.updateSettings(input,clock.instant()))
             throw new PublicationException(CONFLICT,"Settings changed in another window. Reload before saving again.");
-        return repository.settings();
+        var saved = repository.settings();
+        if (previousHours != saved.breakingExpiryHours())
+            events.publishEvent(new BreakingExpiryChanged(previousHours, saved.breakingExpiryHours()));
+        return saved;
     }
     @Transactional @Override public BreakingTicker saveBreakingTicker(BreakingTickerInput input) {
         validate(input);

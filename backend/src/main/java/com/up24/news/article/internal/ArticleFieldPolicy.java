@@ -10,6 +10,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.net.URI;
 import java.text.Normalizer;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -74,6 +75,27 @@ final class ArticleFieldPolicy {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Add no more than eight topic tags.");
         }
         return List.copyOf(tags.values());
+    }
+
+    static List<ArticleView.GalleryItem> gallery(ArticleDesk.Input input) {
+        // Omitted by older clients. An explicit empty list removes the gallery.
+        if (input.gallery() == null) return null;
+        if (input.gallery().size() > 12)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose up to 12 gallery items.");
+        var used = new HashSet<String>();
+        used.add(ArticleMediaUsage.managedPath(input.image()));
+        used.add(ArticleMediaUsage.managedPath(input.videoUrl()));
+        return input.gallery().stream().map(item -> {
+            String path = item == null ? null : ArticleMediaUsage.managedPath(item.url());
+            if (path == null || !path.equals(item.url()))
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose an uploaded gallery photo or video.");
+            if (!used.add(path))
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Use each photo or video only once.");
+            String caption = item.caption() == null ? "" : item.caption().strip();
+            if (caption.length() > 500 || caption.codePoints().anyMatch(Character::isISOControl))
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Use a single line of up to 500 characters for each caption.");
+            return new ArticleView.GalleryItem(path, caption);
+        }).toList();
     }
 
     static String mediaCredit(String input) {

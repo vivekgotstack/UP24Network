@@ -26,15 +26,20 @@ export type MediaPage = {
   storedBytes: number;
   quotaBytes: number;
 };
-export async function uploadPhotograph(file: File, keepInLibrary: boolean): Promise<MediaAsset> {
-  if (!(await currentSession())?.newsroomAccess)
+export async function uploadPhotograph(
+  file: File,
+  keepInLibrary: boolean,
+  signal?: AbortSignal,
+): Promise<MediaAsset> {
+  if (!(await currentSession(signal))?.newsroomAccess)
     throw new Error('Sign in to the newsroom to upload a photograph.');
   const data = new FormData();
   data.set('file', file);
   data.set('keepInLibrary', String(keepInLibrary));
   const response = await fetch('/api/media', {
     method: 'POST',
-    headers: await csrfHeaders(),
+    headers: await csrfHeaders(signal),
+    signal,
     body: data,
     cache: 'no-store',
   });

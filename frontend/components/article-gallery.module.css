@@ -1,0 +1,247 @@
+.gallery {
+  margin-block: 32px;
+  border-block: 1px solid var(--line);
+  padding-bottom: 22px;
+  color: var(--ink);
+  font: 400 calc(15px * var(--reading-scale, 1)) / 1.65 var(--sans);
+  container-type: inline-size;
+}
+
+.gallery::before {
+  content: '';
+  display: block;
+  margin: -1px 0 16px;
+  width: 58px;
+  height: 3px;
+  background: var(--brand-rule);
+}
+
+.gallery h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0 0 16px;
+  font: 700 26px/1.4 var(--serif);
+}
+
+.gallery h2 span {
+  color: var(--muted);
+  font: 600 16px var(--sans);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px 16px;
+}
+
+.grid figure {
+  min-width: 0;
+  break-inside: avoid;
+}
+
+.grid figure:first-child:nth-last-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.grid figcaption {
+  margin-top: 8px;
+}
+
+.credit {
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.preview,
+.leadPhoto {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  background: var(--surface);
+  cursor: zoom-in;
+}
+
+.preview {
+  aspect-ratio: 3 / 2;
+}
+
+.grid figure:first-child:nth-last-child(odd) .preview {
+  aspect-ratio: 16 / 9;
+}
+
+.leadPhoto {
+  height: 100%;
+}
+
+.leadPhoto:focus-visible {
+  outline-offset: -4px;
+}
+
+.photo,
+.stage video {
+  object-fit: contain;
+}
+
+.expand,
+.expandVideo,
+.play,
+.toolbar button {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  color: white;
+  background: #071c36d9;
+}
+
+.expand,
+.expandVideo {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+}
+
+/* After playback starts, the native player supplies its own fullscreen control. */
+:global(.inline-video):has(video, iframe, [role='group']) + .expandVideo {
+  display: none;
+}
+
+.play {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 52px;
+  height: 52px;
+  box-shadow: 0 0 0 7px #071c362b;
+}
+
+.play,
+.preview:hover .expand,
+.leadPhoto:hover .expand,
+.expandVideo:hover,
+.toolbar button:hover {
+  color: var(--brand-navy);
+  background: var(--brand-gold);
+}
+
+.overlay,
+.dialog {
+  position: fixed;
+  inset: 0;
+  background: #05090fee;
+  z-index: 88;
+}
+
+.dialog {
+  margin: auto;
+  width: min(96%, 1800px);
+  height: 96dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+  z-index: 89;
+  background: transparent;
+  color: white;
+  font: 400 16px/1.55 var(--sans);
+}
+
+.viewer {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 12px;
+}
+
+.toolbar h2 {
+  margin-right: auto;
+  font: 600 17px/1.3 var(--sans);
+}
+
+.toolbar h2 span {
+  margin-left: 8px;
+  color: var(--brand-gold);
+  font-variant-numeric: tabular-nums;
+}
+
+.toolbar button {
+  flex-shrink: 0;
+  background: #fff2;
+}
+
+.dialog :focus-visible {
+  outline-color: var(--brand-gold);
+}
+
+.stage {
+  position: relative;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  overflow: hidden;
+  background: black;
+}
+
+.stage video {
+  width: 100%;
+  height: 100%;
+}
+
+.caption {
+  max-height: 24dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: 12px auto 0;
+  max-width: 80ch;
+  text-align: center;
+}
+
+.caption:empty {
+  display: none;
+}
+
+.loader {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 24px;
+  height: 24px;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .loader svg {
+    animation: spin 1s linear infinite;
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}
+
+@container (max-width: 500px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media print {
+  .expand,
+  .expandVideo,
+  .play,
+  .loader,
+  .dialog,
+  .overlay {
+    display: none;
+  }
+}

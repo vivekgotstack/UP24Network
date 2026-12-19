@@ -11,6 +11,8 @@ import {
 } from '@/components/newsroom/editorial-picker';
 import { ContinueStoryButton } from '@/components/newsroom/continue-story-button';
 import { ArticleMediaFields } from '@/components/newsroom/article-media-fields';
+import { GalleryFields, galleryLeadUrls } from '@/components/newsroom/gallery-fields';
+import { ArticleGallery } from '@/components/article-gallery';
 import { EditorialVideoPreview } from '@/components/newsroom/editorial-video-preview';
 import {
   StaffReviewStatus,
@@ -104,6 +106,9 @@ export function ArticleEditor({
   const [notes, setNotes] = useState(recovered?.notes ?? emptyNotes);
   const [conflict, setConflict] = useState(Boolean(recovered && article && recovered.version !== article.version));
   const [syncing, setSyncing] = useState(false);
+  const [leadBusy, setLeadBusy] = useState(false);
+  const [galleryBusy, setGalleryBusy] = useState(false);
+  const uploading = leadBusy || galleryBusy;
   const [syncError, setSyncError] = useState('');
   const [confirmClose, setConfirmClose] = useState(false);
   const serialized = JSON.stringify(draft);
@@ -148,21 +153,21 @@ export function ArticleEditor({
     setSaved(JSON.stringify(next));
   }, [workflow.data, article]);
   useEffect(() => {
-    onDirty(unsaved);
-  }, [unsaved, onDirty]);
+    onDirty(unsaved || uploading);
+  }, [unsaved, uploading, onDirty]);
   useEffect(() => {
     if (proposal && editorPublication) previewHeading.current?.focus();
   }, [proposal, editorPublication]);
   useEffect(() => {
-    if (!unsaved) return;
+    if (!unsaved && !uploading) return;
     const warn = (event: BeforeUnloadEvent) => {
       device.flush();
       event.preventDefault();
     };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [unsaved, device.flush]);
-  const set = (key: Exclude<keyof Draft, 'english'>, value: string) => {
+  }, [unsaved, uploading, device.flush]);
+  const set = (key: Exclude<keyof Draft, 'english' | 'gallery'>, value: string) => {
     setDraft((current) => ({ ...current, [key]: value }));
   };
   const setEnglish = (key: keyof Draft['english'], value: string) => {
@@ -192,7 +197,10 @@ export function ArticleEditor({
     if (forReview && requireDateline && !draft.city.trim())
       throw new Error('Add a location or dateline for this report.');
     const hasPhoto = !reelArticle && Boolean(draft.image && !draft.image.startsWith('/brand/'));
-    const hasMedia = hasPhoto || Boolean(reelUrl || draft.videoUrl.trim() || draft.youtubeId.trim());
+    const hasMedia = hasPhoto || draft.gallery.length > 0 || Boolean(reelUrl || draft.videoUrl.trim() || draft.youtubeId.trim());
+    const leads = galleryLeadUrls(draft.image, draft.videoUrl);
+    if (!reelArticle && draft.gallery.some(({ url }) => leads.has(url)))
+      throw new Error('Remove the lead photo or video from the gallery so it appears only once.');
     if (forReview && requireMedia && !hasMedia)
       throw new Error('Choose a photograph or video for this report.');
     if (forReview && hasPhoto && !draft.imageAlt.trim())
@@ -291,9 +299,10 @@ export function ArticleEditor({
     setSyncError('');
   }
 
+  const submitBlocked = busy || syncing || uploading || conflict;
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || syncing || conflict) return;
+    if (submitBlocked) return;
     device.flush();
     setError('');
     try {
@@ -329,6 +338,7 @@ export function ArticleEditor({
       ...returnedDraft,
       topicLines: tags ? tags.join('\n') : current.topicLines,
       mediaCredit: mediaCredit ?? current.mediaCredit,
+      gallery: returnedDraft.gallery ?? current.gallery,
       reelUrl: returnedDraft.reelUrl ?? '',
       english: returnedDraft.english
         ? {
@@ -499,7 +509,7 @@ export function ArticleEditor({
             reviews={history.data?.reviews ?? []}
             latestInput={history.data?.latestInput}
             version={version}
-            canResume={!unsaved && !busy && !proposal && !conflict}
+            canResume={!unsaved && !submitBlocked && !proposal}
             onResume={openReturned}
           />
           {!editorPublication && (
@@ -534,6 +544,7 @@ export function ArticleEditor({
           />
           <div className="article-body">
             <ArticleProse paragraphs={proposal.body.trim().split(/\n\s*\n/u)} heading="h3" />
+            <ArticleGallery items={proposal.gallery} credit={proposal.mediaCredit} />
           </div>
           {!proposedUpdate && (
             <fieldset className="workflow-flags" disabled={busy}>
@@ -613,12 +624,22 @@ export function ArticleEditor({
             draft={draft}
             reelArticle={reelArticle}
             adminMode={adminMode}
-            busy={busy || assisting}
+            busy={busy || assisting || galleryBusy}
+            uploading={leadBusy}
+            onBusyChange={setLeadBusy}
             assisting={assisting}
             helpersAllowed={helpersAllowed}
             requireMediaCredit={requireMediaCredit}
             set={set}
             onVideoDetails={() => void fetchVideoDetails()}
+          />
+          <GalleryFields
+            items={draft.gallery}
+            image={reelArticle ? '' : draft.image}
+            videoUrl={reelArticle ? '' : draft.videoUrl}
+            onChange={(gallery) => setDraft((current) => ({ ...current, gallery }))}
+            onBusyChange={setGalleryBusy}
+            disabled={busy || assisting || leadBusy}
           />
           <details
             className={styles.articleDetails}
@@ -680,10 +701,12 @@ export function ArticleEditor({
                 </label>
               )}
               <div className="cms-form-row">
-                <EditorialSectionPicker
-                  value={draft.category}
-                  choose={(value) => set('category', value)}
-                />
+                <fieldset disabled={leadBusy} className="min-w-0">
+                  <EditorialSectionPicker
+                    value={draft.category}
+                    choose={(value) => set('category', value)}
+                  />
+                </fieldset>
                 <EditorialCityPicker
                   value={draft.city}
                   required={false}
@@ -848,23 +871,24 @@ export function ArticleEditor({
               {assistNotice}
             </p>
           )}
+          {uploading && <p role="status" className="field-help">Finish or cancel media uploads before previewing or publishing. You can keep writing.</p>}
           <div className="editor-actions" id="article-publish-actions">
             {!proposedUpdate && (
               <>
                 <Button
-                  disabled={busy || syncing || conflict}
+                  disabled={submitBlocked}
                   type="submit"
                   variant={adminMode && articleStatus === 'PUBLISHED' ? 'default' : 'outline'}
                 >
                   {busy || syncing ? 'Saving…' : articleStatus === 'PUBLISHED' ? 'Save changes' : 'Save draft'}
                 </Button>
                 {adminMode && onPublish && articleStatus !== 'PUBLISHED' && (
-                  <Button type="submit" name="intent" value="publish" disabled={busy || syncing || conflict}>
+                  <Button type="submit" name="intent" value="publish" disabled={submitBlocked}>
                     Save and publish
                   </Button>
                 )}
                 {!editorPublication && (
-                  <Button type="submit" name="intent" value="preview" variant="outline" disabled={busy || syncing || conflict}>
+                  <Button type="submit" name="intent" value="preview" variant="outline" disabled={submitBlocked}>
                     Save &amp; preview
                   </Button>
                 )}
@@ -875,7 +899,7 @@ export function ArticleEditor({
                 type="submit"
                 name="intent"
                 value="review"
-                disabled={busy || syncing || !canReview || conflict || (proposedUpdate && !dirty)}
+                disabled={submitBlocked || !canReview || (proposedUpdate && !dirty)}
               >
                 {editorPublication
                   ? 'Preview & publish'
@@ -888,13 +912,13 @@ export function ArticleEditor({
               <ContinueStoryButton
                 article={article}
                 user={user}
-                disabled={busy || unsaved}
+                disabled={busy || uploading || unsaved}
               />
             )}
             <Button
               type="button"
               variant="ghost"
-              disabled={busy || syncing}
+              disabled={busy || syncing || uploading}
               onClick={() => (unsaved ? setConfirmClose(true) : onCancel())}
             >
               Close editor

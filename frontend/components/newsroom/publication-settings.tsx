@@ -24,7 +24,11 @@ function SettingsForm({
   onReload: () => Promise<unknown>;
   airQualityLocations: AirQualityLocation[];
 }) {
-  const [draft, setDraft] = useState(initial);
+  const [draft, setDraft] = useState<PublicationSettings>({
+    breakingTickerLimit: 5,
+    breakingExpiryHours: 24,
+    ...initial,
+  });
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -35,6 +39,11 @@ function SettingsForm({
   function updateProfile(index: number, patch: Partial<AuthorProfile>) {
     set('authorProfiles', profiles.map((profile, i) => i === index ? { ...profile, ...patch } : profile));
   }
+  useEffect(() => {
+    if (window.location.hash === '#breaking-news') {
+      document.getElementById('breaking-news')?.scrollIntoView();
+    }
+  }, []);
   useEffect(() => {
     if (!dirty) return;
     const prevent = (event: BeforeUnloadEvent) => {
@@ -222,6 +231,42 @@ function SettingsForm({
               onChange={(event) => set('announcement', event.target.value)}
             />
           </label>
+        </fieldset>
+        <fieldset className={styles.card} disabled={busy} id="breaking-news">
+          <h2>Breaking news</h2>
+          <div className={styles.grid}>
+            <label>
+              Maximum automatic headlines
+              <select
+                value={draft.breakingTickerLimit}
+                onChange={(event) => set('breakingTickerLimit', Number(event.target.value))}
+              >
+                {[3, 4, 5].map((count) => (
+                  <option key={count} value={count}>
+                    {count}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Remove breaking tags after (hours)
+              <input
+                type="number"
+                required
+                min={1}
+                max={72}
+                value={draft.breakingExpiryHours ?? ''}
+                onChange={(event) =>
+                  set('breakingExpiryHours', event.target.value ? event.target.valueAsNumber : undefined)
+                }
+              />
+            </label>
+          </div>
+          <p>
+            When the custom ticker is empty, the homepage shows the newest reports marked Breaking
+            News. Tags expire 1–72 hours after marking, with a default of 24 hours. Shortening this
+            period can remove existing tags. Custom headlines stay until an editor clears them.
+          </p>
         </fieldset>
         <fieldset className={styles.card} disabled={busy}>
           <h2>Front-page sections</h2>

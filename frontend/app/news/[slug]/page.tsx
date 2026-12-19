@@ -5,7 +5,7 @@ import { notFound, permanentRedirect } from 'next/navigation';
 import { SiteHeader } from '@/components/site-header';
 import { articleDate, getArticle, getArticles, type Article } from '@/lib/articles';
 import { StoryCard } from '@/components/story-card';
-import { NewsImage } from '@/components/news-image';
+import { ArticleGallery, ArticleLead } from '@/components/article-gallery';
 import { VideoStory } from '@/components/video-story';
 import { YouTubeStory } from '@/components/youtube-story';
 import { InstagramReel } from '@/components/instagram-reel';
@@ -252,7 +252,15 @@ export default async function ArticlePage({ params, searchParams }: Props) {
             {reelUrl ? (
               <InstagramReel url={reelUrl} title={article.title} locale={locale} />
             ) : (
-              <div className="article-image">
+              <ArticleLead
+                image={article.image}
+                alt={
+                  article.youtubeId || article.videoUrl
+                    ? article.title
+                    : article.imageAlt || article.title
+                }
+                locale={locale}
+              >
                 {article.youtubeId ? (
                   <YouTubeStory
                     id="report-video"
@@ -268,15 +276,8 @@ export default async function ArticlePage({ params, searchParams }: Props) {
                     src={article.videoUrl}
                     large
                   />
-                ) : (
-                  <NewsImage
-                    src={article.image}
-                    alt={article.imageAlt}
-                    priority
-                    sizes="(max-width: 1100px) 100vw, 1050px"
-                  />
-                )}
-              </div>
+                ) : null}
+              </ArticleLead>
             )}
             {mediaCredit && (
               <figcaption>
@@ -316,6 +317,11 @@ export default async function ArticlePage({ params, searchParams }: Props) {
                 </a>
               </p>
             )}
+            <ArticleGallery
+              items={article.gallery}
+              locale={locale}
+              credit={hasMedia ? undefined : mediaCredit}
+            />
             {tags.length > 0 && (
               <ul
                 className="article-topics"

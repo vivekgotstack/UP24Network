@@ -23,8 +23,8 @@ class ArticleCacheInvalidation {
         return !TransactionSynchronizationManager.isActualTransactionActive()
                 || TransactionSynchronizationManager.isCurrentTransactionReadOnly();
     }
-    @TransactionalEventListener(fallbackExecution = true)
-    void changed(ArticleChanged event) {
+    @TransactionalEventListener(classes = {ArticleChanged.class, BreakingNewsExpiry.Expired.class}, fallbackExecution = true)
+    void changed() {
         sharedFeed.invalidate();
         for (var name:List.of("article-feed","article-discovery","article-detail")) {
             var cache=caches.getCache(name);

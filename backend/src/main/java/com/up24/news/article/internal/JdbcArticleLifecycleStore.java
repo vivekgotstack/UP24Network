@@ -48,7 +48,7 @@ class JdbcArticleLifecycleStore implements ArticleLifecycleStore {
         jdbc.query("SELECT pg_advisory_xact_lock(hashtextextended(?,0))",(row,index) -> true,"article-source:"+source);
     }
     @Override public void transition(UUID id, String status, UUID actorId) {
-        jdbc.update("UPDATE article_record SET status=?,breaking=FALSE,manual_override=TRUE,edited_by=?,version=version+1,updated_at=CURRENT_TIMESTAMP WHERE id=?",status,actorId,id);
+        jdbc.update("UPDATE article_record SET status=?,breaking=FALSE,breaking_since=NULL,manual_override=TRUE,edited_by=?,version=version+1,updated_at=CURRENT_TIMESTAMP WHERE id=?",status,actorId,id);
         jdbc.update("DELETE FROM article_edition_lead WHERE article_id=?", id);
     }
     @Override public void purge(Locked article, UUID actorId) {
@@ -58,13 +58,17 @@ class JdbcArticleLifecycleStore implements ArticleLifecycleStore {
     @Override public List<String> mediaUrls(UUID id) {
         return jdbc.query("""
                 SELECT DISTINCT url FROM (
-                    SELECT image,video_url FROM article_record WHERE id=?
+                    SELECT image,video_url,gallery FROM article_record WHERE id=?
                     UNION ALL
-                    SELECT snapshot->>'image',snapshot->>'video_url' FROM article_revision WHERE article_id=?
+                    SELECT snapshot->>'image',snapshot->>'video_url',snapshot->'gallery' FROM article_revision WHERE article_id=?
                     UNION ALL
-                    SELECT btrim(proposed_input->>'image'),btrim(proposed_input->>'videoUrl')
+                    SELECT btrim(proposed_input->>'image'),btrim(proposed_input->>'videoUrl'),proposed_input->'gallery'
                     FROM article_review_request WHERE article_id=? AND state='PENDING'
-                ) references_at_purge, LATERAL (VALUES (image),(video_url)) AS media(url)
+                ) references_at_purge, LATERAL (
+                    VALUES (image),(video_url)
+                    UNION ALL
+                    SELECT item->>'url' FROM jsonb_array_elements(NULLIF(gallery,'null'::jsonb)) item
+                ) AS media(url)
                 WHERE url IS NOT NULL
                 """,(row,index) -> row.getString(1),id,id,id);
     }
@@ -73,7 +77,7 @@ class JdbcArticleLifecycleStore implements ArticleLifecycleStore {
                 (row,index) -> new ArticleLifecycle.Revision(row.getLong("version"),row.getTimestamp("saved_at").toInstant(),row.getString("title"),row.getString("status"),row.getObject("actor_id",UUID.class)),id);
     }
     @Override public Optional<ArticleDesk.Managed> revision(UUID id, long version) {
-        return jdbc.query("SELECT "+ArticleStore.FULL_COLUMNS+" FROM (SELECT (jsonb_populate_record(NULL::article_record,snapshot)).* FROM article_revision WHERE article_id=? AND version=?) article_record",
+        return jdbc.query("SELECT "+ArticleStore.REVISION_COLUMNS+" FROM (SELECT (jsonb_populate_record(NULL::article_record,snapshot)).* FROM article_revision WHERE article_id=? AND version=?) article_record",
                 (row,index) -> ArticleRows.full(row,json),id,version).stream().findFirst();
     }
     @Override public boolean restore(UUID id, long version, UUID actorId) {
@@ -86,8 +90,9 @@ class JdbcArticleLifecycleStore implements ArticleLifecycleStore {
                         english_content=NULLIF(r.snapshot->'english_content','null'::jsonb),
                         tags=COALESCE((jsonb_populate_record(NULL::article_record,r.snapshot)).tags,'{}'::text[]),
                         media_credit=r.snapshot->>'media_credit',
+                        gallery=COALESCE(r.snapshot->'gallery','[]'::jsonb),
                         source_notes=COALESCE(r.snapshot->>'source_notes',''),region=COALESCE(r.snapshot->>'region',''),
-                        status='DRAFT',breaking=FALSE,manual_override=TRUE,edited_by=?,version=a.version+1,updated_at=CURRENT_TIMESTAMP,
+                        status='DRAFT',breaking=FALSE,breaking_since=NULL,manual_override=TRUE,edited_by=?,version=a.version+1,updated_at=CURRENT_TIMESTAMP,
                         updated_byline=r.snapshot->>'updated_byline'
                     FROM article_revision r WHERE a.id=? AND r.article_id=a.id AND r.version=?
                     """,actorId,id,version)>0;

@@ -50,7 +50,8 @@ class JdbcPublicationRepository implements PublicationRepository {
                         input.showRashifal(),input.showVideo(),!Boolean.FALSE.equals(input.showCricketScores()),
                         !Boolean.FALSE.equals(input.showAirQuality()),
                         input.homepageAirQualityCities() == null ? List.of() : input.homepageAirQualityCities(),
-                        headlines,
+                        headlines, input.breakingTickerLimit() == null ? 5 : input.breakingTickerLimit(),
+                        input.breakingExpiryHours() == null ? 24 : input.breakingExpiryHours(),
                         input.grievanceOfficerName(),input.grievanceEmail(),
                         input.authorProfiles() == null ? List.of() : input.authorProfiles(),
                         row.getLong("version"),row.getTimestamp("updated_at").toInstant());
