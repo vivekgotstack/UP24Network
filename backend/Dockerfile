@@ -9,7 +9,7 @@ COPY backend/src/main ./src/main
 RUN mvn package
 
 FROM eclipse-temurin:21-jre-alpine AS runtime
-RUN apk add --no-cache ffmpeg \
+RUN apk add --no-cache ffmpeg poppler-utils font-noto font-noto-devanagari \
     && addgroup -S -g 10001 up24 && adduser -S -u 10001 -G up24 up24 \
     && mkdir -p /app/uploads/.video-work /app/uploads/videos && chown -R up24:up24 /app
 WORKDIR /app

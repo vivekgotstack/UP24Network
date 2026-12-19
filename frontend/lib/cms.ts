@@ -104,8 +104,9 @@ export async function cms<T>(
 ): Promise<T> {
   const headers = new Headers();
   const form = body instanceof URLSearchParams;
+  const pdf = body instanceof Blob;
   if (body)
-    headers.set('content-type', form ? 'application/x-www-form-urlencoded' : 'application/json');
+    headers.set('content-type', pdf ? 'application/pdf' : form ? 'application/x-www-form-urlencoded' : 'application/json');
   let response: Response;
   const send = async () => {
     // Password login and OTP can rotate CSRF cookies. Read the proof immediately
@@ -119,7 +120,7 @@ export async function cms<T>(
       headers,
       cache: 'no-store',
       signal: options?.signal ?? AbortSignal.timeout(75_000),
-      body: body ? (form ? (body as URLSearchParams) : JSON.stringify(body)) : undefined,
+      body: pdf || form ? body : body ? JSON.stringify(body) : undefined,
     });
   };
   const sendRequest = () =>

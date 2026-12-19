@@ -18,6 +18,7 @@ import {
 import { cities, cityTitle } from '@/lib/regions';
 import { RashifalCard } from '@/components/rashifal-section';
 import { AirQualityStrip } from '@/components/air-quality-strip';
+import { NewspaperCard } from '@/components/newspaper-card';
 import { CricketScoreboard } from '@/components/cricket-scoreboard';
 import { TrendingReels } from '@/components/trending-reels';
 import { getPublicationSettings } from '@/lib/publication-api';
@@ -218,7 +219,7 @@ export default async function Home({
               </Link>
             </section>
           )}
-          {(recent.length > 0 || showAirQuality) && (
+          {(recent.length > 0 || showAirQuality || settings.showNewspaper) && (
             <div className="edition-rail">
               {recent.length > 0 && (
                 <section className="edition-recent" aria-labelledby="recent-articles">
@@ -244,6 +245,7 @@ export default async function Home({
                   />
                 </Suspense>
               )}
+              {settings.showNewspaper && <NewspaperCard locale={locale} />}
             </div>
           )}
         </div>

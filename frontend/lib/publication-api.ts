@@ -18,6 +18,7 @@ export type PublicationSettings = {
   showVideo: boolean;
   showCricketScores: boolean;
   showAirQuality: boolean;
+  showNewspaper?: boolean;
   homepageAirQualityCities: string[];
   breakingTicker?: string;
   breakingHeadlines?: string[];

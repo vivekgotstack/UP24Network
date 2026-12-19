@@ -312,6 +312,21 @@ function SettingsForm({
               })}
             </div>
           )}
+          <label className={styles.toggle} id="daily-newspaper">
+            <input
+              type="checkbox"
+              role="switch"
+              checked={draft.showNewspaper === true}
+              onChange={(event) => set('showNewspaper', event.target.checked)}
+            />
+            <span>
+              Daily newspaper
+              <small>
+                Show the current edition below air quality. Editors and admins can upload it in
+                Articles. Each edition expires after 24 hours.
+              </small>
+            </span>
+          </label>
           <label className={styles.toggle}>
             <input
               type="checkbox"

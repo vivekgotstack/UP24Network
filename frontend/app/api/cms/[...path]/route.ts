@@ -13,6 +13,7 @@ const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const REVIEW_BATCH = `admin/article-reviews/batches/${UUID}/[0-9]{4}-[0-9]{2}-[0-9]{2}`;
 const ARTICLE_VIEW = /^articles\/([\p{L}\p{N}\p{M}_-]{1,500})\/view$/u;
 const ARTICLE_RESOURCE = new RegExp(`^admin/articles/${UUID}$`, 'i');
+const NEWSPAPER_UPLOAD = new RegExp(`^admin/publication/newspaper/(?:new|${UUID})$`, 'i');
 const ARTICLE_REVIEW = new RegExp(`^admin/articles/${UUID}/review$`, 'i');
 const EDITOR_PUBLICATION = new RegExp(`^admin/articles/(?:${UUID}/)?editor-publication$`, 'i');
 const endpoints: [RegExp, string[]][] = [
@@ -51,6 +52,8 @@ const endpoints: [RegExp, string[]][] = [
   [new RegExp(`^admin/articles/${UUID}/activity$`, 'i'), ['GET']],
   [new RegExp(`^admin/accounts/${UUID}/workflow$`, 'i'), ['GET', 'PUT']],
   [/^admin\/publication\/settings$/, ['GET', 'PUT']],
+  [/^admin\/publication\/newspaper$/, ['GET']],
+  [NEWSPAPER_UPLOAD, ['PUT', 'DELETE']],
   [/^admin\/publication\/breaking-ticker$/, ['GET', 'PUT']],
   [/^admin\/publication\/pages$/, ['GET']],
   [/^admin\/publication\/pages\/[a-z-]+$/, ['PUT']],
@@ -145,12 +148,14 @@ async function proxy(request: NextRequest, context: Context) {
           : articleEdit
             ? 1536 * 1024
             : MAX_BODY_BYTES;
-    const body = mutation ? await readLimitedBody(request, maxBodyBytes) : undefined;
+    const newspaper = request.method === 'PUT' && NEWSPAPER_UPLOAD.test(path);
+    if (newspaper && !request.cookies.has('UP24_ACCESS')) return problem('Sign in required', 401);
+    const body = mutation ? await readLimitedBody(request, newspaper ? NEWSPAPER_MAX_BYTES : maxBodyBytes) : undefined;
     if (body === null) return problem('Request body is too large', 413);
     const contentType = request.headers.get('content-type')?.split(';')[0].trim();
     if (body?.byteLength) {
       const expectedType =
-        path === 'auth/login' ? 'application/x-www-form-urlencoded' : 'application/json';
+        newspaper ? 'application/pdf' : path === 'auth/login' ? 'application/x-www-form-urlencoded' : 'application/json';
       if (contentType !== expectedType) return problem('Unsupported request content type', 415);
       if (expectedType === 'application/json') {
         try {

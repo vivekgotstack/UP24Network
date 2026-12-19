@@ -19,7 +19,7 @@ public interface Publication {
         }
     }
     record Settings(String tagline, boolean announcementEnabled, String announcement, String footerDescription,
-                    boolean showRashifal, boolean showVideo, boolean showCricketScores, boolean showAirQuality,
+                    boolean showRashifal, boolean showVideo, boolean showCricketScores, boolean showAirQuality, boolean showNewspaper,
                     List<String> homepageAirQualityCities, List<String> breakingHeadlines,
                     int breakingTickerLimit, int breakingExpiryHours,
                     String grievanceOfficerName, String grievanceEmail, List<AuthorProfile> authorProfiles,
@@ -43,6 +43,7 @@ public interface Publication {
                          @NotNull Boolean showRashifal, @NotNull Boolean showVideo,
                          @JsonInclude(JsonInclude.Include.NON_NULL) Boolean showCricketScores,
                          @JsonInclude(JsonInclude.Include.NON_NULL) Boolean showAirQuality,
+                         @JsonInclude(JsonInclude.Include.NON_NULL) Boolean showNewspaper,
                          @JsonInclude(JsonInclude.Include.NON_NULL) @Size(max=2)
                          List<@NotBlank @Size(max=64) @Pattern(regexp="[a-z]+(?:-[a-z]+)*") String> homepageAirQualityCities,
                          @JsonInclude(JsonInclude.Include.NON_NULL) @Min(3) @Max(5) Integer breakingTickerLimit,

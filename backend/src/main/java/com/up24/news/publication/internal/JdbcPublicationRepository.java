@@ -48,7 +48,7 @@ class JdbcPublicationRepository implements PublicationRepository {
                         : json.readerForListOf(String.class).readValue(storedHeadlines);
                 return new Settings(input.tagline(),input.announcementEnabled(),input.announcement(),input.footerDescription(),
                         input.showRashifal(),input.showVideo(),!Boolean.FALSE.equals(input.showCricketScores()),
-                        !Boolean.FALSE.equals(input.showAirQuality()),
+                        !Boolean.FALSE.equals(input.showAirQuality()), Boolean.TRUE.equals(input.showNewspaper()),
                         input.homepageAirQualityCities() == null ? List.of() : input.homepageAirQualityCities(),
                         headlines, input.breakingTickerLimit() == null ? 5 : input.breakingTickerLimit(),
                         input.breakingExpiryHours() == null ? 24 : input.breakingExpiryHours(),
