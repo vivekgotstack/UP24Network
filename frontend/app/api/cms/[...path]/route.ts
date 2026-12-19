@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidateTag } from 'next/cache';
+import { NEWSPAPER_MAX_BYTES } from '@/lib/newspaper';
 import {
   allowedBrowserOrigin,
   backendRequestHeaders,
