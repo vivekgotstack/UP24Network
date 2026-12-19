@@ -94,8 +94,10 @@ export default async function Home({
   const recent = remaining.slice(0, briefCount);
   const published = remaining.slice(briefCount, briefCount + 6);
   const deskReports = remaining.slice(briefCount + published.length);
-  const placed = new Set(
-    written.items.slice(0, 1 + briefCount + published.length).map(({ slug }) => slug),
+  const placed = new Map(
+    written.items
+      .slice(0, 1 + briefCount + published.length)
+      .map((article) => [article.slug, article]),
   );
   const showAirQuality = settings.showAirQuality !== false;
   const showCricket = settings.showCricketScores !== false;
@@ -112,9 +114,28 @@ export default async function Home({
       .filter(({ slug, category }) => !placed.has(slug) && categories.includes(category))
       .slice(0, 3);
     if (reports.length < 2) continue;
-    desks.push({ ...section, reports });
-    for (const { slug } of reports) placed.add(slug);
+    desks.push({ ...section, categories, reports });
+    for (const article of reports) placed.set(article.slug, article);
     if (desks.length === 4) break;
+  }
+  // A quieter section's next report can fall outside the homepage's shared feed.
+  if (written.total > written.items.length) {
+    await Promise.all(
+      desks.map(async ({ categories, reports }) => {
+        if (reports.length === 3) return;
+        const shown = written.items.filter(({ category }) => categories.includes(category)).length;
+        const page = await getArticlePage({ categories, writtenOnly: true, size: shown + 1 }).catch(
+          () => null,
+        );
+        const next = page?.items.find(
+          ({ slug, category }) => !placed.has(slug) && categories.includes(category),
+        );
+        if (next) {
+          reports.push(next);
+          placed.set(next.slug, next);
+        }
+      }),
+    );
   }
   const home = new URL('/', origin).href;
   const publisher = `${home}#publisher`;
@@ -279,8 +300,8 @@ export default async function Home({
           <Suspense fallback={null}>
             <OfficialYouTubeFeed
               locale={locale}
-              publishedVideoIds={written.items.flatMap(({ slug, youtubeId }) =>
-                placed.has(slug) && youtubeId ? [youtubeId] : [],
+              publishedVideoIds={[...placed.values()].flatMap(({ youtubeId }) =>
+                youtubeId ? [youtubeId] : [],
               )}
             />
           </Suspense>
