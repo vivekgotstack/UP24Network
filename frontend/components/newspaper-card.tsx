@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Dialog } from 'radix-ui';
@@ -10,8 +10,65 @@ import { copy, type SiteLocale } from '@/lib/locale';
 import { editionDate, type NewspaperIssue } from '@/lib/newspaper';
 import styles from './newspaper.module.css';
 
-const NewspaperPages = dynamic(() => import('./newspaper-pages'), { ssr: false });
+const loadReader = () => import('./newspaper-pages');
+const NewspaperPages = dynamic(loadReader, { ssr: false });
 const queryKey = ['daily-newspaper'] as const;
+
+// Warm just the cover and reader code. A private object URL lives only for this edition.
+function useCover(open: boolean, id?: string) {
+  const [cover, setCover] = useState<{ id: string; url: string }>();
+  const prepare = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (!id) return;
+    const controller = new AbortController();
+    const src = `/media/newspaper/${id}/1.jpg`;
+    let objectUrl: string | undefined;
+    let idle: number | undefined;
+    let timer: number | undefined;
+
+    const load = async (background: boolean) => {
+      if (!prepare.current || controller.signal.aborted) return;
+      prepare.current = null;
+      if (background) void loadReader().catch(() => {});
+      try {
+        const response = await fetch(src, {
+          cache: 'no-store', signal: controller.signal, priority: background ? 'low' : 'high',
+        });
+        if (!response.ok) throw new Error('Cover unavailable');
+        const blob = await response.blob();
+        if (controller.signal.aborted) return;
+        objectUrl = URL.createObjectURL(blob);
+        setCover({ id, url: objectUrl });
+      } catch {
+        if (!controller.signal.aborted) setCover({ id, url: src });
+      }
+    };
+
+    prepare.current = () => void load(false);
+    function schedule() {
+      const connection = (navigator as Navigator & {
+        connection?: { saveData?: boolean; effectiveType?: string };
+      }).connection;
+      if (document.hidden || connection?.saveData || connection?.effectiveType?.includes('2g')) return;
+      if (typeof window.requestIdleCallback === 'function') idle = window.requestIdleCallback(() => void load(true));
+      else timer = window.setTimeout(() => void load(true), 1200);
+    }
+    if (document.readyState === 'complete') schedule();
+    else window.addEventListener('load', schedule, { once: true });
+    return () => {
+      prepare.current = null;
+      window.removeEventListener('load', schedule);
+      if (idle !== undefined) window.cancelIdleCallback(idle);
+      window.clearTimeout(timer);
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [id]);
+  useEffect(() => {
+    if (open) prepare.current?.();
+  }, [open, id]);
+  return cover && cover.id === id ? cover.url : null;
+}
 
 async function getEdition({ signal }: { signal: AbortSignal }) {
   const response = await fetch('/media/newspaper', { cache: 'no-store', signal, priority: 'low' });
@@ -30,6 +87,7 @@ export function NewspaperCard({ locale }: { locale: SiteLocale }) {
     queryKey, queryFn: getEdition, gcTime: 0, staleTime: 0,
     refetchInterval: open ? 60_000 : false,
   });
+  const cover = useCover(open, data?.issue.id);
   useEffect(() => {
     if (!data) return;
     const timer = window.setTimeout(() => {
@@ -69,7 +127,7 @@ export function NewspaperCard({ locale }: { locale: SiteLocale }) {
             </div>
             <Dialog.Close aria-label={copy(locale, 'बंद करें', 'Close newspaper')}><X /></Dialog.Close>
           </header>
-          <NewspaperPages key={issue.id} issue={issue} locale={locale} onError={refetch} />
+          <NewspaperPages key={issue.id} issue={issue} locale={locale} onError={refetch} cover={cover} />
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

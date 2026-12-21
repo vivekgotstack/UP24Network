@@ -96,14 +96,65 @@
 }
 .header h2 { font: 700 clamp(18px, 4vw, 26px)/1.3 var(--serif); }
 .header p { font-size: 14px; margin-top: 3px; color: var(--brand-gold); }
+.reader {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
 .stage {
+  position: absolute;
+  inset: 0;
   overflow: auto;
   overscroll-behavior: contain;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-touch-callout: none;
+  cursor: zoom-in;
   padding: clamp(4px, 1.3vw, 16px);
 }
+.stage[data-zoomed='true'] { touch-action: pan-x pan-y; cursor: grab; }
+.stage[data-zoomed='true']:active { cursor: grabbing; }
+.stage[aria-hidden='true'] { pointer-events: none; z-index: 1; background: var(--surface); }
+.stage[data-turn] {
+  overflow: hidden;
+  transform-origin: left center;
+  box-shadow: 8px 0 24px #071c3640;
+  animation: turn-page .38s cubic-bezier(.45, 0, .23, 1) forwards;
+}
+.stage[data-turn='back'] {
+  --angle: 89.9deg;
+  transform-origin: right center;
+  box-shadow: -8px 0 24px #071c3640;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .reader:has(.stage[data-turn])::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(90deg, #071c3666, #071c3608);
+    animation: uncover .38s ease-out forwards;
+  }
+  .reader:has(.stage[data-turn='back'])::after { transform: scaleX(-1); }
+}
+@keyframes uncover { to { opacity: 0; } }
+@keyframes turn-page {
+  from { transform: perspective(1600px) rotateY(0); }
+  to { transform: perspective(1600px) rotateY(var(--angle, -89.9deg)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage[data-turn] { animation-duration: 1ms; }
+}
 .stage img { max-width: none; height: auto; box-shadow: 0 2px 12px #0002; }
-.stage img[hidden] { display: none; }
-.message { display: grid; place-items: center; height: 100%; color: var(--muted); }
+.message {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--surface) 85%, transparent);
+  color: var(--ink);
+}
 .message button { text-decoration: underline; }
 .tools {
   flex-wrap: wrap;
