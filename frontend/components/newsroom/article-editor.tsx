@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { Check, Copy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ArticleConflict } from '@/components/newsroom/article-conflict';
@@ -44,6 +45,47 @@ import {
   type SaveArticle,
 } from '@/lib/newsroom/types';
 
+function CopyReportLink({ path }: { path: string }) {
+  const [copied, setCopied] = useState(false);
+  const [manualUrl, setManualUrl] = useState('');
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 2000);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+
+  async function copyLink() {
+    const url = new URL(path, window.location.origin).href;
+    try {
+      await navigator.clipboard.writeText(url);
+      setManualUrl('');
+      setCopied(true);
+    } catch {
+      setCopied(false);
+      setManualUrl(url);
+    }
+  }
+
+  return (
+    <>
+      <Button
+        type="button"
+        className="bg-blue-700 text-white hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-700"
+        onClick={copyLink}
+      >
+        {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
+        <span aria-live="polite">{copied ? 'Copied!' : 'Copy link'}</span>
+      </Button>
+      {manualUrl && (
+        <label className="w-full">
+          Copy the published link manually
+          <input readOnly value={manualUrl} onFocus={(event) => event.currentTarget.select()} />
+        </label>
+      )}
+    </>
+  );
+}
+
 export function ArticleEditor({
   article,
   busy,
@@ -69,6 +111,9 @@ export function ArticleEditor({
   recoveryId: string | null;
 }) {
   const adminMode = user.role === 'ADMIN';
+  const publishedPath = article?.status === 'PUBLISHED'
+    ? articleSharePath(article.article.slug, article.id)
+    : null;
   const editorPublication = Boolean(onEditorPublish);
   const workflow = useNewsroomResource<WorkflowPolicy>(user, 'auth/workflow', !adminMode);
   const history = useNewsroomResource<ReviewHistory>(
@@ -455,11 +500,11 @@ export function ArticleEditor({
                   : 'Create a draft'}
           </h2>
           {article && <p className="field-help">Story version {article.editionNumber ?? 1}</p>}
-          {article?.status === 'PUBLISHED' && (
+          {publishedPath && (
             <div className="cms-row-actions">
-              <a href={articleSharePath(article.article.slug, article.id)} target="_blank" rel="noreferrer">Open report</a>
+              <a href={publishedPath} target="_blank" rel="noreferrer">Open report</a>
               <Button type="button" variant="outline" onClick={() => {
-                const url = new URL(articleSharePath(article.article.slug, article.id), window.location.origin);
+                const url = new URL(publishedPath, window.location.origin);
                 window.open(whatsAppShareUrl(url.href), '_blank', 'noopener,noreferrer');
               }}>Share on WhatsApp</Button>
             </div>
@@ -908,6 +953,7 @@ export function ArticleEditor({
                     : 'Prepare review request'}
               </Button>
             )}
+            {publishedPath && <CopyReportLink key={publishedPath} path={publishedPath} />}
             {article?.status === 'PUBLISHED' && (
               <ContinueStoryButton
                 article={article}
