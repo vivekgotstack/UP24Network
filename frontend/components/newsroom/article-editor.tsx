@@ -9,6 +9,7 @@ import { emptyNotes, recoverDraft, useDeviceDraft } from '@/lib/newsroom/device-
 import {
   EditorialCityPicker,
   EditorialSectionPicker,
+  EditorialStatePicker,
 } from '@/components/newsroom/editorial-picker';
 import { ContinueStoryButton } from '@/components/newsroom/continue-story-button';
 import { ArticleMediaFields } from '@/components/newsroom/article-media-fields';
@@ -32,7 +33,7 @@ import { canonicalReelUrl, trendingReelsCategory } from '@/lib/instagram';
 import type { PublicationPlacement } from '@/lib/newsroom/articles';
 import styles from './article-admin.module.css';
 
-import { cities, regions } from '@/lib/regions';
+import { cities } from '@/lib/regions';
 import { sections } from '@/lib/sections';
 import {
   toDraft,
@@ -755,30 +756,12 @@ export function ArticleEditor({
                 <EditorialCityPicker
                   value={draft.city}
                   required={false}
-                  custom={adminMode}
                   choose={(city, region) => {
                     setDraft((current) => ({ ...current, city, region: region ?? current.region }));
                   }}
                 />
               </div>
-              <label>
-                Regional edition
-                <select
-                  name="region"
-                  value={draft.region}
-                  onChange={(event) => set('region', event.target.value)}
-                >
-                  <option value="">National / international / unassigned</option>
-                  {regions.map((region) => (
-                    <option key={region.slug} value={region.slug}>
-                      {region.title}
-                    </option>
-                  ))}
-                </select>
-                <span className="cms-field-hint">
-                  Select an edition even when reporting from a town outside the city directory.
-                </span>
-              </label>
+              <EditorialStatePicker value={draft.region} choose={(region) => set('region', region)} />
               <label>
                 {reelArticle ? 'Reel introduction' : 'Summary for readers and search'}
                 <textarea

@@ -1,4 +1,4 @@
-import { cities, regions } from '@/lib/regions';
+import { cities, regions, regionTitle } from '@/lib/regions';
 import { newsSections } from '@/lib/sections';
 
 export type EditorialChoice = {
@@ -6,6 +6,7 @@ export type EditorialChoice = {
   value: string;
   label: string;
   detail?: string;
+  aliases?: readonly string[];
   search: string;
   region?: string;
 };
@@ -26,11 +27,37 @@ export const sectionChoices: readonly EditorialChoice[] = newsSections.map((sect
   search: editorialSearch(`${section.name} ${section.title} ${section.slug}`),
 }));
 
+export const stateChoices: readonly EditorialChoice[] = [
+  {
+    id: 'unassigned',
+    value: '',
+    label: 'National / international / unassigned',
+    search: 'national international unassigned',
+  },
+  ...regions.map((region) => ({
+    id: region.slug,
+    value: region.slug,
+    label: regionTitle(region, 'en'),
+    detail: region.title,
+    search: editorialSearch(`${region.slug} ${region.title}`),
+  })),
+];
+
+export function customLocation(kind: 'city' | 'state', text: string) {
+  const name = text.trim().replace(/\s+/gu, ' ');
+  if (!/\p{L}/u.test(name)) return '';
+  if (kind === 'city') return name.length <= 100 ? name : '';
+  // Regional editions are stored as lowercase, hyphenated identifiers.
+  const slug = name.toLowerCase().replace(/[ -]+/g, '-');
+  return slug.length <= 80 && /^[a-z]+(?:-[a-z]+)*$/.test(slug) ? slug : '';
+}
+
 export const existingCityChoices: readonly EditorialChoice[] = cities.map((city) => {
   const region = regions.find(({ slug }) => slug === city.region);
   return {
     id: city.slug,
     value: city.title,
+    aliases: city.aliases,
     label: city.aliases.find((alias) => /^[a-z]/i.test(alias)) ?? city.title,
     detail: `${city.title}${region ? ` · ${region.title}` : ''}`,
     search: editorialSearch(

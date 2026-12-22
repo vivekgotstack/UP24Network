@@ -1,14 +1,17 @@
 'use client';
 
 import { Dialog } from 'radix-ui';
-import { Check, ChevronDown, Search, X } from 'lucide-react';
+import { Check, ChevronDown, Plus, Search, X } from 'lucide-react';
 import { useId, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
 import { Button } from '@/components/ui/button';
+import { regionTitle } from '@/lib/regions';
 import {
+  customLocation,
   editorialSearch,
   existingCityChoices,
   loadCityChoices,
   sectionChoices,
+  stateChoices,
   type EditorialChoice,
 } from '@/lib/newsroom/editorial-places';
 import styles from './editorial-picker.module.css';
@@ -26,7 +29,8 @@ type PickerProps = {
   loading?: boolean;
   unavailable?: boolean;
   clearable?: boolean;
-  custom?: boolean;
+  custom?: 'city' | 'state';
+  displayValue?: string;
 };
 
 function Picker({
@@ -40,31 +44,49 @@ function Picker({
   unavailable,
   clearable,
   custom,
+  displayValue = value,
 }: PickerProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(RESULT_LIMIT);
   const [dragging, setDragging] = useState(false);
+  const [adding, setAdding] = useState(false);
   const field = useId();
   const search = useRef<HTMLInputElement>(null);
   const results = useRef<HTMLUListElement>(null);
   const normalizedQuery = editorialSearch(query);
   const words = normalizedQuery ? normalizedQuery.split(' ') : [];
-  const matches = choices.filter(({ search }) => words.every((word) => search.includes(word)));
+  const matches = adding && !normalizedQuery ? [] :
+    choices.filter(({ search }) => words.every((word) => search.includes(word)));
   const visible = matches.slice(0, limit);
-  const customValue = query.trim();
+  const customValue = custom && adding ? customLocation(custom, query) : '';
 
   function updateOpen(next: boolean) {
     setOpen(next);
     setQuery('');
     setLimit(RESULT_LIMIT);
     setDragging(false);
+    setAdding(false);
     if (next) onOpen?.();
   }
 
   function select(next: string, region?: string) {
     choose(next, region);
     updateOpen(false);
+  }
+
+  function confirmCustom() {
+    if (!customValue) return;
+    const exact = matches.filter((choice) =>
+      [choice.value, choice.label, ...(choice.aliases ?? [])].some(
+        (name) => editorialSearch(name) === normalizedQuery,
+      ),
+    );
+    if (exact.length > 1) {
+      setAdding(false);
+      return;
+    }
+    select(exact[0]?.value ?? customValue, exact[0]?.region);
   }
 
   function moveFocus(event: KeyboardEvent) {
@@ -96,9 +118,9 @@ function Picker({
             type="button"
             variant="outline"
             className={styles.trigger}
-            aria-label={`${label}: ${value || 'Choose'}`}
+            aria-label={`${label}: ${displayValue || 'Choose'}`}
           >
-            <span>{value || `Choose ${label.toLowerCase()}`}</span>
+            <span>{displayValue || `Choose ${label.toLowerCase()}`}</span>
             <ChevronDown size={16} aria-hidden="true" />
           </Button>
         </Dialog.Trigger>
@@ -114,8 +136,12 @@ function Picker({
         >
           <header className={styles.header}>
             <div>
-              <Dialog.Title>Choose {label.toLowerCase()}</Dialog.Title>
-              <Dialog.Description>{searchHint}</Dialog.Description>
+              <Dialog.Title>{adding ? `Custom ${custom}` : `Choose ${label.toLowerCase()}`}</Dialog.Title>
+              <Dialog.Description>
+                {adding ? (custom === 'state'
+                  ? 'Enter the state name in English using letters, spaces or hyphens.'
+                  : 'Enter the city, town or district name.') : searchHint}
+              </Dialog.Description>
             </div>
             <Dialog.Close asChild>
               <Button type="button" variant="ghost" size="icon" aria-label="Close picker">
@@ -125,7 +151,7 @@ function Picker({
           </header>
           <div className={styles.search}>
             <label className="sr-only" htmlFor={field}>
-              Search {label.toLowerCase()}
+              {adding ? `Custom ${custom}` : `Search ${label.toLowerCase()}`}
             </label>
             <Search size={17} aria-hidden="true" />
             <input
@@ -134,22 +160,38 @@ function Picker({
               type="search"
               autoComplete="off"
               value={query}
-              onKeyDown={moveFocus}
+              onKeyDown={(event) => {
+                if (adding && event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                  confirmCustom();
+                } else moveFocus(event);
+              }}
               onChange={(event) => {
                 setQuery(event.target.value);
                 setLimit(RESULT_LIMIT);
               }}
-              placeholder={`Search ${label.toLowerCase()}`}
+              placeholder={adding ? `Enter ${custom} name` : `Search ${label.toLowerCase()}`}
             />
           </div>
-          <div className={styles.scroll} aria-busy={loading}>
+          <div className={styles.scroll} aria-busy={loading} key={String(adding)}>
+            {adding && (
+              <div className={styles.footer}>
+                <Button type="button" disabled={!customValue} onClick={confirmCustom}>
+                  Use {custom}
+                </Button>
+                <Button type="button" variant="ghost" onClick={() => {
+                  setAdding(false);
+                  search.current?.focus();
+                }}>Back to list</Button>
+              </div>
+            )}
             {loading && <p role="status">Loading Uttar Pradesh locations…</p>}
             {unavailable && (
               <p role="status">
                 The full location directory could not load. Try reopening this picker.
               </p>
             )}
-            {!visible.length && !loading && <p role="status">No matching {label.toLowerCase()}.</p>}
+            {!visible.length && !loading && !adding && <p role="status">No matching {label.toLowerCase()}.</p>}
             <ul ref={results} aria-label={`${label} results`} onKeyDown={moveFocus}>
               {visible.map((choice) => (
                 <li key={choice.id}>
@@ -174,19 +216,27 @@ function Picker({
                   </button>
                 </li>
               ))}
+              {matches.length > visible.length && (
+                <li>
+                  <Button type="button" variant="ghost" onClick={() => setLimit(limit + RESULT_LIMIT)}>
+                    Show more results
+                  </Button>
+                </li>
+              )}
+              {custom && !adding && !loading && (
+                <li>
+                  <button type="button" className={styles.option} onClick={() => {
+                    setAdding(true);
+                    search.current?.focus();
+                  }}>
+                    <strong>Custom {custom}…</strong>
+                    <Plus size={18} aria-hidden />
+                  </button>
+                </li>
+              )}
             </ul>
-            {matches.length > visible.length && (
-              <Button type="button" variant="ghost" onClick={() => setLimit(limit + RESULT_LIMIT)}>
-                Show more results
-              </Button>
-            )}
           </div>
           <footer className={styles.footer}>
-            {custom && customValue.length > 0 && customValue.length <= 100 && (
-              <Button type="button" variant="outline" onClick={() => select(customValue)}>
-                Use typed dateline
-              </Button>
-            )}
             {clearable && value && (
               <Button type="button" variant="ghost" onClick={() => select('')}>
                 Clear {label.toLowerCase()}
@@ -233,12 +283,10 @@ export function EditorialSectionPicker({
 export function EditorialCityPicker({
   value,
   choose,
-  custom,
   required,
 }: {
   value: string;
   choose: (value: string, region?: string) => void;
-  custom: boolean;
   required: boolean;
 }) {
   const [choices, setChoices] = useState(existingCityChoices);
@@ -262,11 +310,29 @@ export function EditorialCityPicker({
       choices={choices}
       choose={choose}
       searchHint="Search a city, town or district."
-      custom={custom}
+      custom="city"
       clearable={!required}
       onOpen={() => void load()}
       loading={state === 'loading'}
       unavailable={state === 'unavailable'}
+    />
+  );
+}
+
+export function EditorialStatePicker({ value, choose }: {
+  value: string;
+  choose: (value: string) => void;
+}) {
+  const state = stateChoices.find((choice) => choice.value === value);
+  return (
+    <Picker
+      label="State / regional edition"
+      value={value}
+      displayValue={state?.detail ?? state?.label ?? regionTitle({ slug: value, title: value }, 'en')}
+      choices={stateChoices}
+      choose={choose}
+      searchHint="Search for a state in English or Hindi, or leave the edition unassigned."
+      custom="state"
     />
   );
 }
